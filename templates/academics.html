@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Academic Hub - Vel Tech High Tech</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="/static/css/attendance.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        .academics-container {
+            max-width: 1050px;
+            margin: 30px auto;
+            padding: 30px;
+            background: rgba(15, 23, 42, 0.78);
+            backdrop-filter: blur(18px);
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+        }
+
+        .roll-bar {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            flex-wrap: wrap;
+            padding: 15px 20px;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            margin-bottom: 24px;
+        }
+
+        .tab-bar {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 25px;
+        }
+
+        .tab-btn {
+            padding: 10px 18px;
+            border-radius: 12px;
+            border: 1px solid var(--glass-border);
+            background: rgba(255, 255, 255, 0.04);
+            color: var(--text-light);
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+
+        .tab-btn.active {
+            background: var(--primary-gradient);
+            border-color: transparent;
+            color: #fff;
+        }
+
+        .tab-panel {
+            display: none;
+        }
+
+        .tab-panel.active {
+            display: block;
+        }
+
+        .grid-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 16px;
+        }
+
+        .acad-card {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            padding: 18px;
+        }
+
+        .acad-card.active-period {
+            border-color: #4ade80;
+            box-shadow: 0 0 18px rgba(74, 222, 128, 0.2);
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 0.75rem;
+            font-weight: 700;
+        }
+
+        .badge-active { background: rgba(74, 222, 128, 0.2); color: #4ade80; }
+        .badge-upcoming { background: rgba(79, 172, 254, 0.2); color: #4facfe; }
+        .badge-completed { background: rgba(148, 163, 184, 0.2); color: #94a3b8; }
+        .badge-exam { background: rgba(244, 63, 94, 0.2); color: #fb7185; }
+        .badge-assignment { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
+        .badge-pending { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
+        .badge-approved { background: rgba(74, 222, 128, 0.2); color: #4ade80; }
+        .badge-rejected { background: rgba(244, 63, 94, 0.2); color: #fb7185; }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 12px;
+            margin-bottom: 15px;
+        }
+    </style>
+</head>
+
+<body>
+    <nav class="navbar">
+        <div class="nav-logo">
+            <i class="fas fa-graduation-cap"></i> <span>Vel Tech High Tech</span>
+        </div>
+        <ul class="nav-links">
+            <li><a href="/dashboard"><i class="fas fa-arrow-left"></i> Back to Dashboard</a></li>
+            <li><a href="#" class="active" id="nav-module-pill"><i class="fas fa-university"></i> Academics</a></li>
+        </ul>
+    </nav>
+
+    <div class="academics-container animate-in">
+        <h1><i class="fas fa-university"></i> <span id="page-title">Academic Hub</span></h1>
+        <p class="subtitle" id="page-subtitle">Timetable, Assignments & Exams, Internal Marks & CGPA, and Leave / OD Requests.</p>
+
+        <div class="roll-bar">
+            <label for="student-roll" style="font-weight: 600;"><i class="fas fa-id-badge"></i> Student Roll No:</label>
+            <input type="text" id="student-roll" class="form-input" style="max-width: 220px;" placeholder="e.g. 444 or 13885">
+            <button onclick="loadStudentAcademicData()" class="action-btn" style="width: auto; padding: 10px 22px;">
+                <i class="fas fa-sync-alt"></i> Load My Data
+            </button>
+            <span id="roll-status" style="font-size: 0.85rem; color: #94a3b8;"></span>
+        </div>
+
+        <div class="tab-bar">
+            <button class="tab-btn active" onclick="switchTab('timetable', this)"><i class="fas fa-clock"></i> Timetable</button>
+            <button class="tab-btn" onclick="switchTab('tasks', this)"><i class="fas fa-tasks"></i> Assignments & Exams</button>
+            <button class="tab-btn" onclick="switchTab('marks', this)"><i class="fas fa-chart-line"></i> Internal Marks & CGPA</button>
+            <button class="tab-btn" onclick="switchTab('leave', this)"><i class="fas fa-calendar-check"></i> Leave / OD Portal</button>
+            <button class="tab-btn" onclick="switchTab('courses', this)"><i class="fas fa-book-reader"></i> Course Registration</button>
+            <button class="tab-btn" onclick="switchTab('predictor', this)"><i class="fas fa-percentage"></i> 75% Predictor</button>
+            <button class="tab-btn" onclick="switchTab('quiz', this)"><i class="fas fa-question-circle"></i> Practice Quiz</button>
+            <button class="tab-btn" onclick="switchTab('calendar', this)"><i class="fas fa-calendar"></i> Academic Calendar</button>
+            <button class="tab-btn" onclick="switchTab('faculty', this)"><i class="fas fa-chalkboard-teacher"></i> Faculty Directory</button>
+            <button class="tab-btn" onclick="switchTab('revaluation', this)"><i class="fas fa-redo"></i> Revaluation & Arrears</button>
+        </div>
+
+        <!-- TAB 1: TIMETABLE -->
+        <div id="tab-timetable" class="tab-panel active">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                <h3>Today's Class Schedule</h3>
+                <span id="tt-clock" style="color: var(--primary); font-weight: 600;"></span>
+            </div>
+            <div id="timetable-grid" class="grid-cards"></div>
+        </div>
+
+        <!-- TAB 2: ASSIGNMENTS & EXAMS -->
+        <div id="tab-tasks" class="tab-panel">
+            <h3 style="margin-bottom: 15px;">Upcoming Assignments & Exams</h3>
+            <div id="tasks-grid" class="grid-cards"></div>
+        </div>
+
+        <!-- TAB 3: INTERNAL MARKS & CGPA -->
+        <div id="tab-marks" class="tab-panel">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px; margin-bottom: 20px;">
+                <div>
+                    <h3>Internal Marks & Saved CGPA</h3>
+                    <p style="font-size: 0.85rem; color: #94a3b8;">Save subject grades and internal assessment scores per semester.</p>
+                </div>
+                <div class="acad-card" style="padding: 12px 24px; text-align: center;">
+                    <div style="font-size: 0.75rem; color: #94a3b8;">Cumulative CGPA</div>
+                    <div id="cgpa-display" style="font-size: 1.8rem; font-weight: 800; color: var(--primary);">0.00</div>
+                </div>
+            </div>
+
+            <div class="acad-card" style="margin-bottom: 20px;">
+                <h4 style="margin-bottom: 12px;"><i class="fas fa-plus-circle"></i> Add Subject Record</h4>
+                <div class="form-grid">
+                    <input type="text" id="mark-sem" class="form-input" placeholder="Semester (e.g. Sem 5)" value="Sem 5">
+                    <input type="text" id="mark-subject" class="form-input" placeholder="Subject Name">
+                    <input type="number" id="mark-internal" class="form-input" placeholder="Internal Score (e.g. 44)" min="0" max="100">
+                    <input type="number" id="mark-max" class="form-input" placeholder="Max Score (e.g. 50)" value="50" min="1">
+                    <select id="mark-grade" class="form-input">
+                        <option value="O">O (10)</option>
+                        <option value="A+">A+ (9)</option>
+                        <option value="A" selected>A (8)</option>
+                        <option value="B+">B+ (7)</option>
+                        <option value="B">B (6)</option>
+                        <option value="C">C (5)</option>
+                        <option value="U">U (0)</option>
+                    </select>
+                    <input type="number" id="mark-credits" class="form-input" placeholder="Credits (e.g. 3)" value="3" min="1" max="10">
+                </div>
+                <button onclick="saveMark()" class="action-btn" style="width: auto; padding: 10px 24px;">
+                    <i class="fas fa-save"></i> Save Record
+                </button>
+                <span id="mark-msg" style="margin-left: 12px; font-size: 0.85rem;"></span>
+            </div>
+
+            <div class="report-table-container">
+                <table class="report-table">
+                    <thead>
+                        <tr>
+                            <th>Semester</th>
+                            <th>Subject</th>
+                            <th>Internal</th>
+                            <th>Grade</th>
+                            <th>Credits</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="marks-body">
+                        <tr><td colspan="6" style="text-align:center; color:#94a3b8;">Enter a Roll Number above and click Load My Data.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- TAB 4: LEAVE / OD PORTAL -->
+        <div id="tab-leave" class="tab-panel">
+            <div class="acad-card" style="margin-bottom: 20px;">
+                <h3 style="margin-bottom: 12px;"><i class="fas fa-paper-plane"></i> Apply for Leave / On-Duty (OD)</h3>
+                <div class="form-grid">
+                    <select id="leave-type" class="form-input">
+                        <option value="Leave">Leave</option>
+                        <option value="On-Duty (OD)">On-Duty (OD)</option>
+                    </select>
+                    <input type="date" id="leave-from" class="form-input">
+                    <input type="date" id="leave-to" class="form-input">
+                    <input type="text" id="leave-reason" class="form-input" placeholder="Reason (e.g. Hackathon / Medical)">
+                </div>
+                <button onclick="submitLeave()" class="action-btn" style="width: auto; padding: 10px 24px;">
+                    <i class="fas fa-check"></i> Submit Request
+                </button>
+                <span id="leave-msg" style="margin-left: 12px; font-size: 0.85rem;"></span>
+            </div>
+
+            <h3 style="margin-bottom: 12px;">My Leave / OD History</h3>
+            <div class="report-table-container">
+                <table class="report-table">
+                    <thead>
+                        <tr>
+                            <th>Type</th>
+                            <th>From</th>
+                            <th>To</th>
+                            <th>Reason</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="leave-body">
+                        <tr><td colspan="5" style="text-align:center; color:#94a3b8;">Enter a Roll Number above and click Load My Data.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- TAB 5: COURSE REGISTRATION -->
+        <div id="tab-courses" class="tab-panel">
+            <h3 style="margin-bottom:12px;">Available Courses & Electives (CBCS)</h3>
+            <div id="courses-grid" class="grid-cards" style="margin-bottom:24px;"></div>
+            <h3 style="margin-bottom:12px;">My Enrolled Courses</h3>
+            <div class="report-table-container">
+                <table class="report-table">
+                    <thead><tr><th>Code</th><th>Course Name</th><th>Type</th><th>Credits</th><th>Action</th></tr></thead>
+                    <tbody id="enrolled-body"><tr><td colspan="5" style="text-align:center; color:#94a3b8;">Enter Roll Number above to view enrollments.</td></tr></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- TAB 6: 75% ATTENDANCE PREDICTOR -->
+        <div id="tab-predictor" class="tab-panel">
+            <div class="acad-card" style="max-width:650px; margin:0 auto;">
+                <h3 style="margin-bottom:10px;"><i class="fas fa-percentage"></i> 75% Exam Eligibility Predictor</h3>
+                <p style="font-size:0.85rem; color:#94a3b8; margin-bottom:18px;">Checks your current attendance against the Anna University 75% threshold.</p>
+                <div id="pred-box" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:12px;">
+                    <div class="acad-card">
+                        <div style="font-size:0.75rem; color:#94a3b8;">Current %</div>
+                        <div id="pred-pct" style="font-size:1.6rem; font-weight:800; color:var(--primary);">0%</div>
+                    </div>
+                    <div class="acad-card">
+                        <div style="font-size:0.75rem; color:#94a3b8;">Classes Needed</div>
+                        <div id="pred-need" style="font-size:1.6rem; font-weight:800; color:#fbbf24;">0</div>
+                    </div>
+                    <div class="acad-card">
+                        <div style="font-size:0.75rem; color:#94a3b8;">Safe Absences</div>
+                        <div id="pred-safe" style="font-size:1.6rem; font-weight:800; color:#4ade80;">0</div>
+                    </div>
+                </div>
+                <p id="pred-status" style="margin-top:14px; font-weight:600; color:var(--primary);">Enter Roll Number above and click Load My Data.</p>
+            </div>
+        </div>
+
+        <!-- TAB 7: PRACTICE QUIZ -->
+        <div id="tab-quiz" class="tab-panel">
+            <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-bottom:18px;">
+                <select id="quiz-subject" class="form-input" style="max-width:260px;" onchange="loadQuiz()">
+                    <option value="Python Programming">Python Programming</option>
+                    <option value="Data Structures">Data Structures</option>
+                    <option value="Machine Learning">Machine Learning</option>
+                </select>
+                <button onclick="loadQuiz()" class="action-btn" style="width:auto; padding:10px 18px;">Load Questions</button>
+            </div>
+            <div id="quiz-questions" style="margin-bottom:18px;"></div>
+            <button onclick="submitQuiz()" class="action-btn" style="width:auto; padding:10px 24px;">
+                <i class="fas fa-check"></i> Submit Quiz
+            </button>
+            <span id="quiz-result" style="margin-left:14px; font-weight:700;"></span>
+
+            <h3 style="margin-top:26px; margin-bottom:12px;">My Quiz History</h3>
+            <div class="report-table-container">
+                <table class="report-table">
+                    <thead><tr><th>Subject</th><th>Score</th><th>Attempted At</th></tr></thead>
+                    <tbody id="quiz-hist-body"><tr><td colspan="3" style="text-align:center; color:#94a3b8;">No attempts yet.</td></tr></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- TAB 8: ACADEMIC CALENDAR -->
+        <div id="tab-calendar" class="tab-panel">
+            <h3 style="margin-bottom:14px;">Semester Academic Calendar & Holidays</h3>
+            <div class="report-table-container">
+                <table class="report-table">
+                    <thead><tr><th>Date</th><th>Event / Milestone</th><th>Category</th><th>Details</th></tr></thead>
+                    <tbody id="cal-body"><tr><td colspan="4" style="text-align:center; color:#94a3b8;">Loading calendar...</td></tr></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- TAB 9: FACULTY DIRECTORY -->
+        <div id="tab-faculty" class="tab-panel">
+            <h3 style="margin-bottom:14px;">Faculty Directory & Office Hours</h3>
+            <div id="faculty-grid" class="grid-cards"></div>
+        </div>
+
+        <!-- TAB 10: REVALUATION & ARREARS -->
+        <div id="tab-revaluation" class="tab-panel">
+            <div class="acad-card" style="margin-bottom:20px;">
+                <h3 style="margin-bottom:12px;"><i class="fas fa-redo"></i> Apply for Revaluation / Arrear Exam</h3>
+                <div class="form-grid">
+                    <input type="text" id="rev-code" class="form-input" placeholder="Course Code (e.g. CS3501)">
+                    <select id="rev-type" class="form-input">
+                        <option value="Revaluation">Paper Revaluation</option>
+                        <option value="Photocopy">Answer Script Photocopy</option>
+                        <option value="Arrear Exam">Arrear Exam Registration</option>
+                    </select>
+                    <input type="text" id="rev-sem" class="form-input" value="Sem 5" placeholder="Semester">
+                </div>
+                <button onclick="submitReval()" class="action-btn" style="width:auto; padding:10px 24px;">Submit Application</button>
+                <span id="rev-msg" style="margin-left:12px; font-size:0.85rem;"></span>
+            </div>
+            <div class="report-table-container">
+                <table class="report-table">
+                    <thead><tr><th>Course Code</th><th>Type</th><th>Semester</th><th>Status</th></tr></thead>
+                    <tbody id="rev-body"><tr><td colspan="4" style="text-align:center; color:#94a3b8;">No applications yet.</td></tr></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentSubmissions = {};
+
+        function getRoll() {
+            return document.getElementById('student-roll').value.trim();
+        }
+
+        function switchTab(name, btn) {
+            document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById('tab-' + name).classList.add('active');
+            btn.classList.add('active');
+        }
+
+        async function loadTimetable() {
+            const res = await fetch('/api/timetable');
+            const data = await res.json();
+            document.getElementById('tt-clock').innerText = `Current Time: ${data.current_time}`;
+            const grid = document.getElementById('timetable-grid');
+            grid.innerHTML = '';
+            data.schedule.forEach(item => {
+                const badgeClass = item.status === 'active' ? 'badge-active' : (item.status === 'upcoming' ? 'badge-upcoming' : 'badge-completed');
+                const card = document.createElement('div');
+                card.className = 'acad-card' + (item.status === 'active' ? ' active-period' : '');
+                card.innerHTML = `
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                        <span class="badge ${badgeClass}">${item.status.toUpperCase()}</span>
+                        <span style="font-size:0.85rem; color:#94a3b8;">${item.start} - ${item.end}</span>
+                    </div>
+                    <h4 style="margin-bottom:6px;">${item.subject}</h4>
+                    <div style="font-size:0.85rem; color:#94a3b8;">
+                        <div><i class="fas fa-chalkboard-teacher"></i> ${item.faculty}</div>
+                        <div><i class="fas fa-door-open"></i> Room: ${item.room}</div>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        async function loadTasks() {
+            const roll = getRoll();
+            if (roll) {
+                const subRes = await fetch(`/api/task_submissions/${encodeURIComponent(roll)}`);
+                currentSubmissions = await subRes.json();
+            } else {
+                currentSubmissions = {};
+            }
+
+            const res = await fetch('/api/tasks');
+            const tasks = await res.json();
+            const grid = document.getElementById('tasks-grid');
+            grid.innerHTML = '';
+            if (tasks.length === 0) {
+                grid.innerHTML = '<p style="color:#94a3b8;">No assignments or exams posted yet.</p>';
+                return;
+            }
+            tasks.forEach(t => {
+                const sub = currentSubmissions[String(t.id)];
+                const isDone = sub && sub.status === 'Submitted';
+                const typeBadge = t.task_type === 'Exam' ? 'badge-exam' : 'badge-assignment';
+                const card = document.createElement('div');
+                card.className = 'acad-card';
+                card.innerHTML = `
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                        <span class="badge ${typeBadge}">${t.task_type}</span>
+                        <span style="font-size:0.8rem; color:#94a3b8;">Due: ${t.due_date}</span>
+                    </div>
+                    <h4 style="margin-bottom:4px;">${t.title}</h4>
+                    <div style="font-size:0.85rem; color:var(--primary); margin-bottom:6px;">${t.subject}</div>
+                    <p style="font-size:0.85rem; color:#94a3b8; margin-bottom:12px;">${t.description}</p>
+                    <button onclick="toggleTask(${t.id}, '${isDone ? 'Pending' : 'Submitted'}')" class="action-btn" style="padding:8px 14px; font-size:0.85rem; background:${isDone ? '#16a34a' : 'var(--primary-gradient)'};">
+                        <i class="fas ${isDone ? 'fa-check-circle' : 'fa-upload'}"></i> ${isDone ? 'Submitted' : 'Mark as Submitted'}
+                    </button>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        async function toggleTask(taskId, nextStatus) {
+            const roll = getRoll();
+            if (!roll) {
+                alert('Please enter your Student Roll Number at the top first.');
+                return;
+            }
+            await fetch('/api/task_submissions', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ task_id: taskId, roll_number: roll, status: nextStatus })
+            });
+            await loadTasks();
+        }
+
+        async function loadMarks() {
+            const roll = getRoll();
+            const tbody = document.getElementById('marks-body');
+            if (!roll) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#94a3b8;">Enter a Roll Number above and click Load My Data.</td></tr>';
+                return;
+            }
+            const res = await fetch(`/api/marks/${encodeURIComponent(roll)}`);
+            const data = await res.json();
+            document.getElementById('cgpa-display').innerText = data.cgpa.toFixed(2);
+            tbody.innerHTML = '';
+            if (data.marks.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#94a3b8;">No saved marks yet. Add your first subject above.</td></tr>';
+                return;
+            }
+            data.marks.forEach(m => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${m.semester}</td>
+                    <td>${m.subject}</td>
+                    <td>${m.internal_score} / ${m.max_score}</td>
+                    <td><b>${m.grade}</b></td>
+                    <td>${m.credits}</td>
+                    <td><button onclick="deleteMark(${m.id})" style="background:none; border:none; color:#f87171; cursor:pointer;"><i class="fas fa-trash"></i></button></td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        async function saveMark() {
+            const roll = getRoll();
+            const msg = document.getElementById('mark-msg');
+            if (!roll) {
+                msg.style.color = '#f87171';
+                msg.innerText = 'Enter your Roll Number at the top first.';
+                return;
+            }
+            const payload = {
+                roll_number: roll,
+                semester: document.getElementById('mark-sem').value.trim(),
+                subject: document.getElementById('mark-subject').value.trim(),
+                internal_score: document.getElementById('mark-internal').value,
+                max_score: document.getElementById('mark-max').value,
+                grade: document.getElementById('mark-grade').value,
+                credits: document.getElementById('mark-credits').value
+            };
+            const res = await fetch('/api/marks', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            msg.style.color = data.success ? '#4ade80' : '#f87171';
+            msg.innerText = data.message;
+            if (data.success) {
+                document.getElementById('mark-subject').value = '';
+                document.getElementById('mark-internal').value = '';
+                await loadMarks();
+            }
+        }
+
+        async function deleteMark(id) {
+            await fetch(`/api/marks/${id}`, { method: 'DELETE' });
+            await loadMarks();
+        }
+
+        async function loadLeaves() {
+            const roll = getRoll();
+            const tbody = document.getElementById('leave-body');
+            if (!roll) {
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#94a3b8;">Enter a Roll Number above and click Load My Data.</td></tr>';
+                return;
+            }
+            const res = await fetch(`/api/leave_requests?roll=${encodeURIComponent(roll)}`);
+            const rows = await res.json();
+            tbody.innerHTML = '';
+            if (rows.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#94a3b8;">No Leave or OD requests submitted yet.</td></tr>';
+                return;
+            }
+            rows.forEach(r => {
+                const cls = r.status === 'Approved' ? 'badge-approved' : (r.status === 'Rejected' ? 'badge-rejected' : 'badge-pending');
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${r.request_type}</td>
+                    <td>${r.from_date}</td>
+                    <td>${r.to_date}</td>
+                    <td>${r.reason}</td>
+                    <td><span class="badge ${cls}">${r.status}</span></td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        async function submitLeave() {
+            const roll = getRoll();
+            const msg = document.getElementById('leave-msg');
+            if (!roll) {
+                msg.style.color = '#f87171';
+                msg.innerText = 'Enter your Roll Number at the top first.';
+                return;
+            }
+            const payload = {
+                roll_number: roll,
+                request_type: document.getElementById('leave-type').value,
+                from_date: document.getElementById('leave-from').value,
+                to_date: document.getElementById('leave-to').value,
+                reason: document.getElementById('leave-reason').value.trim()
+            };
+            const res = await fetch('/api/leave_requests', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            msg.style.color = data.success ? '#4ade80' : '#f87171';
+            msg.innerText = data.message;
+            if (data.success) {
+                document.getElementById('leave-reason').value = '';
+                await loadLeaves();
+            }
+        }
+
+        async function loadCourses() {
+            const cRes = await fetch('/api/courses');
+            const courses = await cRes.json();
+            const grid = document.getElementById('courses-grid');
+            grid.innerHTML = '';
+            courses.forEach(c => {
+                const card = document.createElement('div');
+                card.className = 'acad-card';
+                card.innerHTML = `
+                    <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+                        <span class="badge badge-upcoming">${c.type}</span>
+                        <span style="font-size:0.8rem; color:#94a3b8;">${c.credits} Credits</span>
+                    </div>
+                    <h4>${c.code} - ${c.name}</h4>
+                    <button onclick="enrollCourse('${c.code}')" class="action-btn" style="margin-top:12px; padding:8px 14px; font-size:0.85rem;">
+                        <i class="fas fa-plus"></i> Enroll
+                    </button>
+                `;
+                grid.appendChild(card);
+            });
+
+            const roll = getRoll();
+            const tbody = document.getElementById('enrolled-body');
+            if (!roll) return;
+            const eRes = await fetch(`/api/enrollments?roll=${encodeURIComponent(roll)}`);
+            const enrolled = await eRes.json();
+            tbody.innerHTML = enrolled.length ? '' : '<tr><td colspan="5" style="text-align:center; color:#94a3b8;">No courses enrolled yet.</td></tr>';
+            enrolled.forEach(e => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td><b>${e.course_code}</b></td><td>${e.course_name}</td><td>${e.course_type}</td><td>${e.credits}</td>
+                    <td><button onclick="dropCourse(${e.id})" style="background:none; border:none; color:#f87171; cursor:pointer;"><i class="fas fa-trash"></i></button></td>`;
+                tbody.appendChild(tr);
+            });
+        }
+
+        async function enrollCourse(code) {
+            const roll = getRoll();
+            if (!roll) { alert('Enter your Student Roll Number at the top first.'); return; }
+            const res = await fetch('/api/enrollments', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ roll_number: roll, course_code: code })
+            });
+            const d = await res.json();
+            if (!d.success) alert(d.message);
+            await loadCourses();
+        }
+
+        async function dropCourse(id) {
+            await fetch(`/api/enrollments?id=${id}`, { method: 'DELETE' });
+            await loadCourses();
+        }
+
+        async function loadPredictor() {
+            const roll = getRoll();
+            if (!roll) return;
+            const res = await fetch(`/api/attendance_predictor/${encodeURIComponent(roll)}`);
+            const d = await res.json();
+            if (!d.success) {
+                document.getElementById('pred-status').innerText = d.message;
+                return;
+            }
+            document.getElementById('pred-pct').innerText = `${d.percentage}%`;
+            document.getElementById('pred-need').innerText = d.classes_needed_for_75;
+            document.getElementById('pred-safe').innerText = d.safe_absences;
+            document.getElementById('pred-status').innerText = `${d.name} (${d.present_days}/${d.total_days} days) — ${d.status}`;
+        }
+
+        let currentQuizLen = 0;
+        async function loadQuiz() {
+            const subj = document.getElementById('quiz-subject').value;
+            const roll = getRoll();
+            const res = await fetch(`/api/quiz?subject=${encodeURIComponent(subj)}&roll=${encodeURIComponent(roll)}`);
+            const d = await res.json();
+            currentQuizLen = d.questions.length;
+            const box = document.getElementById('quiz-questions');
+            box.innerHTML = '';
+            d.questions.forEach((q, idx) => {
+                const card = document.createElement('div');
+                card.className = 'acad-card';
+                card.style.marginBottom = '12px';
+                const optsHtml = q.opts.map((o, oi) =>
+                    `<label style="display:block; margin-top:6px; cursor:pointer;"><input type="radio" name="q${idx}" value="${oi}"> ${o}</label>`
+                ).join('');
+                card.innerHTML = `<b>Q${idx + 1}. ${q.q}</b>${optsHtml}`;
+                box.appendChild(card);
+            });
+            const hBody = document.getElementById('quiz-hist-body');
+            hBody.innerHTML = d.history.length ? '' : '<tr><td colspan="3" style="text-align:center; color:#94a3b8;">No attempts yet.</td></tr>';
+            d.history.forEach(h => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td>${h.subject}</td><td><b>${h.score} / ${h.total}</b></td><td>${h.attempted_at}</td>`;
+                hBody.appendChild(tr);
+            });
+        }
+
+        async function submitQuiz() {
+            const roll = getRoll();
+            if (!roll) { alert('Enter your Student Roll Number at the top first.'); return; }
+            const answers = [];
+            for (let i = 0; i < currentQuizLen; i++) {
+                const sel = document.querySelector(`input[name="q${i}"]:checked`);
+                answers.push(sel ? parseInt(sel.value, 10) : -1);
+            }
+            const res = await fetch('/api/quiz', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ roll_number: roll, subject: document.getElementById('quiz-subject').value, answers })
+            });
+            const d = await res.json();
+            const rEl = document.getElementById('quiz-result');
+            rEl.style.color = '#4ade80';
+            rEl.innerText = `Score: ${d.score} / ${d.total}`;
+            await loadQuiz();
+        }
+
+        async function loadCalendar() {
+            const res = await fetch('/api/academic_calendar');
+            const rows = await res.json();
+            const tbody = document.getElementById('cal-body');
+            tbody.innerHTML = '';
+            rows.forEach(e => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td><b>${e.event_date}</b></td><td>${e.title}</td><td><span class="badge badge-upcoming">${e.category}</span></td><td style="font-size:0.85rem; color:#94a3b8;">${e.description}</td>`;
+                tbody.appendChild(tr);
+            });
+        }
+
+        async function loadFaculty() {
+            const res = await fetch('/api/faculty');
+            const rows = await res.json();
+            const grid = document.getElementById('faculty-grid');
+            grid.innerHTML = '';
+            rows.forEach(f => {
+                const card = document.createElement('div');
+                card.className = 'acad-card';
+                card.innerHTML = `
+                    <span class="badge badge-upcoming">${f.dept}</span>
+                    <h4 style="margin:8px 0 4px;">${f.name}</h4>
+                    <div style="font-size:0.85rem; color:var(--primary); margin-bottom:6px;">${f.specialization}</div>
+                    <div style="font-size:0.82rem; color:#94a3b8;">Cabin: ${f.cabin} • ${f.hours}</div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        async function loadReval() {
+            const roll = getRoll();
+            if (!roll) return;
+            const res = await fetch(`/api/revaluation?roll=${encodeURIComponent(roll)}`);
+            const rows = await res.json();
+            const tbody = document.getElementById('rev-body');
+            tbody.innerHTML = rows.length ? '' : '<tr><td colspan="4" style="text-align:center; color:#94a3b8;">No applications yet.</td></tr>';
+            rows.forEach(r => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td><b>${r.course_code}</b></td><td>${r.req_type}</td><td>${r.semester}</td><td><span class="badge badge-pending">${r.status}</span></td>`;
+                tbody.appendChild(tr);
+            });
+        }
+
+        async function submitReval() {
+            const roll = getRoll();
+            const msg = document.getElementById('rev-msg');
+            if (!roll) { msg.style.color = '#f87171'; msg.innerText = 'Enter Roll Number first.'; return; }
+            const res = await fetch('/api/revaluation', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    roll_number: roll,
+                    course_code: document.getElementById('rev-code').value.trim(),
+                    req_type: document.getElementById('rev-type').value,
+                    semester: document.getElementById('rev-sem').value.trim()
+                })
+            });
+            const d = await res.json();
+            msg.style.color = d.success ? '#4ade80' : '#f87171';
+            msg.innerText = d.message;
+            if (d.success) { document.getElementById('rev-code').value = ''; await loadReval(); }
+        }
+
+        async function loadStudentAcademicData() {
+            const roll = getRoll();
+            if (roll) {
+                localStorage.setItem('veltech_roll', roll);
+                document.getElementById('roll-status').innerText = `Loaded for Roll: ${roll}`;
+            }
+            await Promise.all([loadTasks(), loadMarks(), loadLeaves(), loadCourses(), loadPredictor(), loadQuiz(), loadCalendar(), loadFaculty(), loadReval()]);
+        }
+
+        window.onload = async () => {
+            const params = new URLSearchParams(window.location.search);
+            const tab = params.get('tab');
+            const titles = {
+                timetable: ['Timetable & Class Schedule', 'Live daily class timings, faculty & room numbers.'],
+                tasks: ['Assignments & Exams', 'Track upcoming deadlines and mark submissions.'],
+                marks: ['Internal Marks & Saved CGPA', 'Save semester grades and compute cumulative CGPA.'],
+                leave: ['Leave / On-Duty (OD) Portal', 'Submit Leave or OD requests and track approvals.'],
+                courses: ['Course & Elective Registration', 'Browse CBCS electives and manage course enrollments.'],
+                predictor: ['75% Attendance Predictor', 'Check exam eligibility and classes needed for 75%.'],
+                quiz: ['Practice Quiz & Mock Test', 'Attempt subject-wise MCQs and track quiz scores.'],
+                calendar: ['Academic Calendar', 'Semester milestones, internal exams & holidays.'],
+                faculty: ['Faculty Directory & Office Hours', 'View faculty specializations, cabins & consultation hours.'],
+                revaluation: ['Revaluation & Arrear Tracker', 'Apply for paper revaluation or arrear exams.']
+            };
+            if (tab && titles[tab]) {
+                document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+                document.getElementById('tab-' + tab).classList.add('active');
+                document.querySelector('.tab-bar').style.display = 'none';
+                document.getElementById('page-title').innerText = titles[tab][0];
+                document.getElementById('page-subtitle').innerText = titles[tab][1];
+                document.getElementById('nav-module-pill').innerHTML = `<i class="fas fa-check-circle"></i> ${titles[tab][0]}`;
+            }
+
+            const saved = localStorage.getItem('veltech_roll');
+            if (saved) {
+                document.getElementById('student-roll').value = saved;
+                document.getElementById('roll-status').innerText = `Loaded for Roll: ${saved}`;
+            }
+            await loadTimetable();
+            await loadStudentAcademicData();
+        };
+    </script>
+    <script src="/static/js/theme.js"></script>
+</body>
+
+</html>

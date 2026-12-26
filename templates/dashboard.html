@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VELAI. Dashboard | Vel Tech High Tech</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root {
+            --bg-main: #0b1120;
+            --bg-sidebar: #0f172a;
+            --bg-card: #162033;
+            --border-subtle: rgba(79, 172, 254, 0.22);
+            --blue-primary: #4facfe;
+            --blue-cyan: #00f2fe;
+            --blue-deep: #2563eb;
+            --text-primary: #f1f5f9;
+            --text-muted: #94a3b8;
+            --accent-grad: linear-gradient(135deg, #2563eb, #38bdf8);
+        }
+
+        body.light-mode {
+            --bg-main: #f1f5f9;
+            --bg-sidebar: #ffffff;
+            --bg-card: #ffffff;
+            --border-subtle: rgba(37, 99, 235, 0.2);
+            --text-primary: #0f172a;
+            --text-muted: #475569;
+            background: linear-gradient(135deg, #e0f2fe, #f8fafc);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+
+        body {
+            background: radial-gradient(circle at top right, rgba(79, 172, 254, 0.14), transparent 45%), var(--bg-main);
+            color: var(--text-primary);
+            min-height: 100vh;
+            display: flex;
+        }
+
+        .sidebar {
+            width: 260px;
+            background: var(--bg-sidebar);
+            border-right: 1px solid var(--border-subtle);
+            padding: 24px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+            flex-shrink: 0;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 0 10px 16px;
+            border-bottom: 1px solid var(--border-subtle);
+        }
+
+        .brand-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            background: var(--accent-grad);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            color: #0f172a;
+        }
+
+        .brand h2 { font-size: 1.15rem; letter-spacing: 0.5px; }
+        .brand span { font-size: 0.72rem; color: var(--blue-primary); font-weight: 700; text-transform: uppercase; }
+
+        .nav-group-title {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-muted);
+            padding: 0 12px;
+            margin-bottom: 6px;
+        }
+
+        .side-link {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 9px 14px;
+            border-radius: 12px;
+            color: var(--text-muted);
+            text-decoration: none;
+            font-size: 0.88rem;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+
+        .side-link:hover, .side-link.active {
+            background: rgba(79, 172, 254, 0.16);
+            color: var(--blue-primary);
+        }
+
+        .main-content {
+            flex: 1;
+            padding: 24px 32px;
+            overflow-y: auto;
+        }
+
+        .topbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 16px;
+            margin-bottom: 26px;
+            padding: 16px 22px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: 18px;
+        }
+
+        .roll-switcher {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .roll-input {
+            background: var(--bg-main);
+            border: 1px solid var(--border-subtle);
+            color: var(--text-primary);
+            padding: 8px 14px;
+            border-radius: 10px;
+            width: 150px;
+            outline: none;
+        }
+
+        .btn-blue {
+            background: linear-gradient(135deg, #2563eb, #4facfe);
+            color: #fff;
+            border: none;
+            padding: 9px 18px;
+            border-radius: 10px;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+            font-size: 0.88rem;
+        }
+
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            gap: 18px;
+            margin-bottom: 28px;
+        }
+
+        .kpi-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: 18px;
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .kpi-label { font-size: 0.8rem; color: var(--text-muted); margin-bottom: 6px; }
+        .kpi-val { font-size: 1.8rem; font-weight: 800; color: var(--text-primary); }
+        .kpi-icon {
+            width: 46px; height: 46px; border-radius: 14px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.3rem;
+            background: rgba(79, 172, 254, 0.16);
+            color: var(--blue-primary);
+        }
+
+        .section-title {
+            font-size: 1.05rem;
+            font-weight: 700;
+            margin-bottom: 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .modules-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+            gap: 16px;
+            margin-bottom: 28px;
+        }
+
+        .mod-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: 16px;
+            padding: 18px;
+            text-decoration: none;
+            color: var(--text-primary);
+            transition: transform 0.2s, border-color 0.2s;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .mod-card:hover {
+            transform: translateY(-3px);
+            border-color: var(--blue-primary);
+        }
+
+        .mod-card i { font-size: 1.4rem; color: var(--blue-primary); }
+        .mod-card h4 { font-size: 0.98rem; }
+        .mod-card p { font-size: 0.8rem; color: var(--text-muted); line-height: 1.4; }
+
+        .bottom-split {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 18px;
+        }
+
+        .panel-box {
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: 18px;
+            padding: 20px;
+        }
+
+        .notice-item {
+            padding: 10px 12px;
+            border-radius: 10px;
+            background: rgba(79, 172, 254, 0.06);
+            margin-bottom: 10px;
+            font-size: 0.85rem;
+            border-left: 3px solid var(--blue-primary);
+        }
+
+        @media (max-width: 820px) {
+            body { flex-direction: column; }
+            .sidebar { width: 100%; border-right: none; border-bottom: 1px solid var(--border-subtle); }
+        }
+    </style>
+</head>
+
+<body>
+    <aside class="sidebar">
+        <div class="brand">
+            <div class="brand-icon"><i class="fas fa-graduation-cap"></i></div>
+            <div>
+                <h2>VELAI.</h2>
+                <span>Blue Portal</span>
+            </div>
+        </div>
+
+        <div>
+            <div class="nav-group-title">Core Portal</div>
+            <a href="/dashboard" class="side-link active"><i class="fas fa-th-large"></i> Dashboard</a>
+            <a href="/" class="side-link"><i class="fas fa-robot"></i> AI Helpdesk Chat</a>
+            <a href="/student_view" class="side-link"><i class="fas fa-user-circle"></i> My Profile</a>
+            <a href="/attendance" class="side-link"><i class="fas fa-camera"></i> Biometric Attendance</a>
+        </div>
+
+        <div>
+            <div class="nav-group-title">Academics</div>
+            <a href="/academics?tab=timetable" class="side-link"><i class="fas fa-clock"></i> Timetable</a>
+            <a href="/academics?tab=tasks" class="side-link"><i class="fas fa-tasks"></i> Assignments & Exams</a>
+            <a href="/academics?tab=marks" class="side-link"><i class="fas fa-chart-line"></i> Internal Marks & CGPA</a>
+            <a href="/academics?tab=leave" class="side-link"><i class="fas fa-calendar-check"></i> Leave / OD Portal</a>
+            <a href="/academics?tab=courses" class="side-link"><i class="fas fa-book-reader"></i> Course Registration</a>
+            <a href="/curriculum" class="side-link"><i class="fas fa-book-open"></i> My Curriculum</a>
+            <a href="/academics?tab=predictor" class="side-link"><i class="fas fa-percentage"></i> 75% Predictor</a>
+            <a href="/academics?tab=quiz" class="side-link"><i class="fas fa-question-circle"></i> Practice Quiz</a>
+            <a href="/academics?tab=calendar" class="side-link"><i class="fas fa-calendar"></i> Academic Calendar</a>
+            <a href="/academics?tab=faculty" class="side-link"><i class="fas fa-chalkboard-teacher"></i> Faculty Directory</a>
+            <a href="/academics?tab=revaluation" class="side-link"><i class="fas fa-redo"></i> Revaluation & Arrears</a>
+        </div>
+
+        <div>
+            <div class="nav-group-title">E-Governance</div>
+            <a href="/egov?tab=certs" class="side-link" style="display:none;"></a>
+            <a href="/bonafide" class="side-link"><i class="fas fa-certificate"></i> Bonafide & Certificates</a>
+            <a href="/egov?tab=exams" class="side-link"><i class="fas fa-id-badge"></i> Exam Cell & Hall Ticket</a>
+            <a href="/egov?tab=idealab" class="side-link"><i class="fas fa-microchip"></i> AICTE IDEA Lab</a>
+            <a href="/egov?tab=grievances" class="side-link"><i class="fas fa-comment-medical"></i> Grievance & Feedback</a>
+            <a href="/egov?tab=mentoring" class="side-link"><i class="fas fa-user-friends"></i> Mentoring Log</a>
+            <a href="/egov?tab=fees" class="side-link"><i class="fas fa-rupee-sign"></i> Fees & Dues</a>
+            <a href="/egov?tab=idcard" class="side-link"><i class="fas fa-address-card"></i> Digital ID Card</a>
+            <a href="/egov?tab=library" class="side-link"><i class="fas fa-book"></i> Digital Library</a>
+            <a href="/egov?tab=projects" class="side-link"><i class="fas fa-project-diagram"></i> Projects & Internships</a>
+            <a href="/egov?tab=passes" class="side-link"><i class="fas fa-bus"></i> Scholarship & Passes</a>
+            <a href="/egov?tab=alumni" class="side-link"><i class="fas fa-user-tie"></i> Alumni Mentorship</a>
+            <a href="/egov?tab=hostel" class="side-link"><i class="fas fa-bed"></i> Hostel & Mess</a>
+            <a href="/egov?tab=clubs" class="side-link"><i class="fas fa-users"></i> Student Clubs</a>
+            <a href="/egov?tab=lostfound" class="side-link"><i class="fas fa-search-location"></i> Lost & Found</a>
+            <a href="/egov?tab=circulars" class="side-link"><i class="fas fa-newspaper"></i> Official Circulars</a>
+            <a href="/egov?tab=sports" class="side-link"><i class="fas fa-dumbbell"></i> Sports & Gym</a>
+            <a href="/egov?tab=jobs" class="side-link"><i class="fas fa-briefcase"></i> Job Board</a>
+        </div>
+
+        <div>
+            <div class="nav-group-title">Campus & Admin</div>
+            <a href="/materials" class="side-link"><i class="fas fa-book"></i> Study Materials</a>
+            <a href="/placement" class="side-link"><i class="fas fa-briefcase"></i> Placement Suite</a>
+            <a href="/events" class="side-link"><i class="fas fa-calendar-alt"></i> Campus Events</a>
+            <a href="/login" class="side-link"><i class="fas fa-sign-in-alt"></i> Portal Login</a>
+        </div>
+    </aside>
+
+    <main class="main-content">
+        <div class="topbar">
+            <div>
+                <h1 id="welcome-title" style="font-size: 1.4rem;">Welcome to VELAI Dashboard</h1>
+                <p id="active-class-pill" style="font-size: 0.85rem; color: var(--blue-primary); margin-top: 4px;">
+                    <i class="fas fa-circle" style="font-size:0.55rem;"></i> Loading live class status...
+                </p>
+            </div>
+            <div class="roll-switcher">
+                <input type="text" id="dash-roll" class="roll-input" placeholder="Roll No (e.g. 444)">
+                <button onclick="loadDashboard()" class="btn-blue"><i class="fas fa-sync-alt"></i> Sync</button>
+                <button onclick="toggleDashTheme()" id="dash-theme-btn" class="btn-blue" style="background:transparent; border:1px solid var(--border-subtle); color:var(--text-primary);" title="Toggle Dark/Light Appearance">
+                    <i class="fas fa-moon"></i>
+                </button>
+                <a href="/logout" class="btn-blue" style="background:rgba(244, 63, 94, 0.16); border:1px solid rgba(244, 63, 94, 0.35); color:#fb7185;" title="Logout">
+                    <i class="fas fa-sign-out-alt"></i> Logout
+                </a>
+            </div>
+        </div>
+
+        <div class="kpi-grid">
+            <div class="kpi-card">
+                <div>
+                    <div class="kpi-label">Overall Attendance</div>
+                    <div class="kpi-val" id="kpi-att">0%</div>
+                </div>
+                <div class="kpi-icon"><i class="fas fa-user-check"></i></div>
+            </div>
+            <div class="kpi-card">
+                <div>
+                    <div class="kpi-label">Saved CGPA</div>
+                    <div class="kpi-val" id="kpi-cgpa">0.00</div>
+                </div>
+                <div class="kpi-icon"><i class="fas fa-award"></i></div>
+            </div>
+            <div class="kpi-card">
+                <div>
+                    <div class="kpi-label">Assignments & Exams</div>
+                    <div class="kpi-val" id="kpi-tasks">0</div>
+                </div>
+                <div class="kpi-icon"><i class="fas fa-tasks"></i></div>
+            </div>
+            <div class="kpi-card">
+                <div>
+                    <div class="kpi-label">Pending Requests / Dues</div>
+                    <div class="kpi-val" id="kpi-reqs">0</div>
+                </div>
+                <div class="kpi-icon"><i class="fas fa-bell"></i></div>
+            </div>
+        </div>
+
+        <div class="section-title"><i class="fas fa-cubes" style="color: var(--blue-primary);"></i> Quick-Launch Modules</div>
+        <div class="modules-grid">
+            <a href="/academics?tab=timetable" class="mod-card">
+                <i class="fas fa-clock"></i>
+                <h4>Timetable</h4>
+                <p>View today's class schedule, faculty & room numbers.</p>
+            </a>
+            <a href="/academics?tab=tasks" class="mod-card">
+                <i class="fas fa-tasks"></i>
+                <h4>Assignments & Exams</h4>
+                <p>Track deadlines and mark assignments as submitted.</p>
+            </a>
+            <a href="/academics?tab=marks" class="mod-card">
+                <i class="fas fa-chart-line"></i>
+                <h4>Internal Marks & CGPA</h4>
+                <p>Save semester grades and calculate cumulative CGPA.</p>
+            </a>
+            <a href="/academics?tab=leave" class="mod-card">
+                <i class="fas fa-calendar-check"></i>
+                <h4>Leave / OD Portal</h4>
+                <p>Apply for Leave or On-Duty and track approval status.</p>
+            </a>
+            <a href="/bonafide" class="mod-card">
+                <i class="fas fa-certificate"></i>
+                <h4>Bonafide & Certificates</h4>
+                <p>Request & download verified digital certificates.</p>
+            </a>
+            <a href="/egov?tab=exams" class="mod-card">
+                <i class="fas fa-id-badge"></i>
+                <h4>Exam Cell & Hall Ticket</h4>
+                <p>View exam dates, hall numbers & print Hall Ticket.</p>
+            </a>
+            <a href="/egov?tab=idealab" class="mod-card">
+                <i class="fas fa-microchip"></i>
+                <h4>AICTE IDEA Lab</h4>
+                <p>Book 3D printers, laser cutters & AI lab slots.</p>
+            </a>
+            <a href="/egov?tab=grievances" class="mod-card">
+                <i class="fas fa-comment-medical"></i>
+                <h4>Grievance & Feedback</h4>
+                <p>Submit academic/campus concerns & track replies.</p>
+            </a>
+            <a href="/egov?tab=mentoring" class="mod-card">
+                <i class="fas fa-user-friends"></i>
+                <h4>Mentoring Log</h4>
+                <p>View faculty counseling notes and action plans.</p>
+            </a>
+            <a href="/egov?tab=fees" class="mod-card">
+                <i class="fas fa-rupee-sign"></i>
+                <h4>Fees & Dues</h4>
+                <p>Check pending fee dues and download receipts.</p>
+            </a>
+            <a href="/academics?tab=courses" class="mod-card">
+                <i class="fas fa-book-reader"></i>
+                <h4>Course Registration</h4>
+                <p>Browse CBCS electives and manage course enrollments.</p>
+            </a>
+            <a href="/curriculum" class="mod-card">
+                <i class="fas fa-book-open"></i>
+                <h4>My Curriculum</h4>
+                <p>View semester-wise CBCS courses, L-T-P, credits & syllabus.</p>
+            </a>
+            <a href="/academics?tab=predictor" class="mod-card">
+                <i class="fas fa-percentage"></i>
+                <h4>75% Attendance Predictor</h4>
+                <p>Calculate classes needed or safe absences for exam eligibility.</p>
+            </a>
+            <a href="/academics?tab=quiz" class="mod-card">
+                <i class="fas fa-question-circle"></i>
+                <h4>Practice Quiz</h4>
+                <p>Attempt subject-wise MCQ mock tests with instant scoring.</p>
+            </a>
+            <a href="/academics?tab=calendar" class="mod-card">
+                <i class="fas fa-calendar"></i>
+                <h4>Academic Calendar</h4>
+                <p>View semester dates, internal exams & college holidays.</p>
+            </a>
+            <a href="/egov?tab=idcard" class="mod-card">
+                <i class="fas fa-address-card"></i>
+                <h4>Digital ID Card</h4>
+                <p>View and print your official VELAI Digital Student Pass.</p>
+            </a>
+            <a href="/egov?tab=library" class="mod-card">
+                <i class="fas fa-book"></i>
+                <h4>Digital Library</h4>
+                <p>Browse library books, borrow copies & track due dates.</p>
+            </a>
+            <a href="/egov?tab=projects" class="mod-card">
+                <i class="fas fa-project-diagram"></i>
+                <h4>Projects & Internships</h4>
+                <p>Register capstone projects, guides & review milestones.</p>
+            </a>
+            <a href="/egov?tab=passes" class="mod-card">
+                <i class="fas fa-bus"></i>
+                <h4>Scholarship & Passes</h4>
+                <p>Apply for scholarships and generate Hostel / Bus passes.</p>
+            </a>
+            <a href="/egov?tab=alumni" class="mod-card">
+                <i class="fas fa-user-tie"></i>
+                <h4>Alumni Mentorship</h4>
+                <p>Connect with placed alumni for referrals & career advice.</p>
+            </a>
+            <a href="/egov?tab=hostel" class="mod-card">
+                <i class="fas fa-bed"></i>
+                <h4>Hostel & Mess</h4>
+                <p>View weekly mess menu & submit maintenance requests.</p>
+            </a>
+            <a href="/egov?tab=clubs" class="mod-card">
+                <i class="fas fa-users"></i>
+                <h4>Student Clubs</h4>
+                <p>Join AI, Coding, NSS & IEEE extracurricular clubs.</p>
+            </a>
+            <a href="/academics?tab=faculty" class="mod-card">
+                <i class="fas fa-chalkboard-teacher"></i>
+                <h4>Faculty Directory</h4>
+                <p>Find faculty cabins, specializations & office hours.</p>
+            </a>
+            <a href="/academics?tab=revaluation" class="mod-card">
+                <i class="fas fa-redo"></i>
+                <h4>Revaluation & Arrears</h4>
+                <p>Apply for paper revaluation or arrear exam registration.</p>
+            </a>
+            <a href="/egov?tab=lostfound" class="mod-card">
+                <i class="fas fa-search-location"></i>
+                <h4>Lost & Found</h4>
+                <p>Report lost or found items across the campus.</p>
+            </a>
+            <a href="/egov?tab=circulars" class="mod-card">
+                <i class="fas fa-newspaper"></i>
+                <h4>Official Circulars</h4>
+                <p>View official Exam Cell & Admin Office circulars.</p>
+            </a>
+            <a href="/egov?tab=sports" class="mod-card">
+                <i class="fas fa-dumbbell"></i>
+                <h4>Sports & Gym</h4>
+                <p>Book Badminton, Gym, Basketball & Cricket slots.</p>
+            </a>
+            <a href="/egov?tab=jobs" class="mod-card">
+                <i class="fas fa-briefcase"></i>
+                <h4>Placement Job Board</h4>
+                <p>Browse Zoho, TCS, Infosys & Freshworks drives.</p>
+            </a>
+            <a href="/attendance" class="mod-card">
+                <i class="fas fa-camera"></i>
+                <h4>Biometric Attendance</h4>
+                <p>Mark subject-wise attendance via live face scan.</p>
+            </a>
+            <a href="/report" class="mod-card">
+                <i class="fas fa-user-shield"></i>
+                <h4>Admin & Faculty Hub</h4>
+                <p>Attendance reports, approvals & notice broadcasting.</p>
+            </a>
+        </div>
+
+        <div class="bottom-split">
+            <div class="panel-box">
+                <div class="section-title"><i class="fas fa-bullhorn" style="color: var(--blue-primary);"></i> Latest Campus Notices</div>
+                <div id="dash-notices">Loading notices...</div>
+            </div>
+            <div class="panel-box">
+                <div class="section-title"><i class="fas fa-bolt" style="color: var(--blue-primary);"></i> Quick Actions</div>
+                <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 14px;">Jump directly to common student & faculty workflows.</p>
+                <div style="display: flex; flex-wrap: wrap; gap: 10px;">
+                    <a href="/student_view" class="btn-blue">View Student Profile</a>
+                    <a href="/bonafide" class="btn-blue">Request Bonafide</a>
+                    <a href="/" class="btn-blue" style="background: #1e293b; border: 1px solid var(--border-subtle);">Ask VELAI Chatbot</a>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        async function loadDashboard() {
+            const input = document.getElementById('dash-roll');
+            let roll = input.value.trim();
+            if (roll) {
+                localStorage.setItem('veltech_roll', roll);
+            } else {
+                roll = localStorage.getItem('veltech_roll') || '';
+                input.value = roll;
+            }
+
+            const res = await fetch(`/api/dashboard_summary?roll=${encodeURIComponent(roll)}`);
+            const data = await res.json();
+
+            document.getElementById('welcome-title').innerText =
+                data.roll ? `Welcome, ${data.student_name} (${data.roll})` : 'Welcome to VELAI Dashboard';
+            document.getElementById('active-class-pill').innerHTML =
+                `<i class="fas fa-circle" style="font-size:0.55rem;"></i> ${data.active_class}`;
+
+            document.getElementById('kpi-att').innerText = `${data.attendance_pct}%`;
+            document.getElementById('kpi-cgpa').innerText = data.cgpa.toFixed(2);
+            document.getElementById('kpi-tasks').innerText = data.total_tasks;
+            document.getElementById('kpi-reqs').innerText = data.pending_requests + data.pending_fees;
+
+            const nBox = document.getElementById('dash-notices');
+            nBox.innerHTML = data.notices.length ? '' : '<p style="color:var(--text-muted); font-size:0.85rem;">No notices posted yet.</p>';
+            data.notices.forEach(n => {
+                const div = document.createElement('div');
+                div.className = 'notice-item';
+                div.innerHTML = `<b>[${n.category}]</b> ${n.content}`;
+                nBox.appendChild(div);
+            });
+        }
+
+        function applyDashTheme() {
+            const isLight = localStorage.getItem('veltech_theme') === 'light';
+            document.body.classList.toggle('light-mode', isLight);
+            const btn = document.getElementById('dash-theme-btn');
+            if (btn) btn.innerHTML = isLight ? '<i class="fas fa-sun"></i> Light' : '<i class="fas fa-moon"></i> Dark';
+        }
+
+        function toggleDashTheme() {
+            const next = localStorage.getItem('veltech_theme') === 'light' ? 'dark' : 'light';
+            localStorage.setItem('veltech_theme', next);
+            applyDashTheme();
+        }
+
+        window.onload = () => { applyDashTheme(); loadDashboard(); };
+    </script>
+</body>
+
+</html>

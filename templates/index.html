@@ -20,19 +20,14 @@
       <div id="live-clock" style="font-size: 0.8rem; opacity: 0.7; margin-left: 15px; font-weight: 500;"></div>
     </div>
     <ul class="nav-links">
-      <li><a href="/" class="active"><i class="fas fa-comment-dots"></i> Chatbot</a></li>
-      <li><a href="/student_view"><i class="fas fa-user-circle"></i> Profile</a></li>
-      <li><a href="/attendance"><i class="fas fa-camera"></i> Attendance</a></li>
-      <li><a href="/materials"><i class="fas fa-book"></i> Materials</a></li>
-      <li><a href="/placement"><i class="fas fa-briefcase"></i> Placements</a></li>
-      <li><a href="/gpa"><i class="fas fa-calculator"></i> GPA</a></li>
-      <li><a href="/support"><i class="fas fa-heartbeat"></i> Support AI</a></li>
-      <li><a href="/events"><i class="fas fa-calendar-alt"></i> Events</a></li>
+      <li><a href="/dashboard"><i class="fas fa-arrow-left"></i> Back to Dashboard</a></li>
+      <li><a href="/" class="active"><i class="fas fa-comment-dots"></i> AI Helpdesk Chat</a></li>
       <li>
         <button id="theme-toggle" title="Toggle Light/Dark Mode" style="background:none; border:none; color:var(--text-light); cursor:pointer; font-size:1.2rem; padding: 5px; margin-left: 10px;">
           <i class="fas fa-moon"></i>
         </button>
       </li>
+      <li><a href="/logout" title="Logout"><i class="fas fa-sign-out-alt"></i> Logout</a></li>
     </ul>
   </nav>
 
@@ -96,68 +91,69 @@
     </div>
   </div>
 
-  <div class="main-wrapper">
-
-    <!-- HEADER -->
-    <div class="header-gradient">
-      <span class="header-icon">🤖</span>
-      <span class="header-title">ACADEMIC ASSISTANT</span>
-      <div style="display: flex; gap: 10px;">
-        <button id="download-chat" title="Download Chat History"><i class="fas fa-download"></i></button>
-        <button id="clear-chat" title="Clear Chat"><i class="fas fa-trash-alt"></i></button>
-      </div>
-    </div>
-
-    <!-- ABOUT CARD -->
-    <div class="academic-helps-card">
-      <p><b>ACADEMIC ASSISTANT:</b> Your personal guide for Vel Tech High Tech College. Ask about courses, faculty,
-        placements, and more.</p>
-    </div>
-
-    <!-- CHAT SECTION -->
-    <div class="chat-section">
-
-      <!-- CHAT BOX -->
-      <div id="chat-box" class="chat-box">
-        <div class="chat-msg bot-msg animate-in">
-          💬 Hello! I'm your Academic Assistant.<br>
-          How can I help you today?
+  <div class="chatgpt-shell">
+    <!-- MAIN CHATGPT CONVERSATION PANE -->
+    <main class="chatgpt-main">
+      <div class="chatgpt-header" style="position:relative; justify-content:center;">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <span class="bot-badge"><i class="fas fa-robot"></i></span>
+          <div>
+            <div style="font-weight:700; font-size:0.98rem;">VELAI Academic Assistant</div>
+            <div style="font-size:0.75rem; opacity:0.75;">Vel Tech High Tech • Always ready to help</div>
+          </div>
+        </div>
+        <div style="position:absolute; right:28px; display:flex; align-items:center; gap:8px;">
+          <button id="clear-chat" class="sidebar-action-btn" title="Start New Chat">
+            <i class="fas fa-plus"></i> New Chat
+          </button>
+          <button id="download-chat" class="sidebar-action-btn" title="Download Chat History">
+            <i class="fas fa-download"></i>
+          </button>
         </div>
       </div>
 
-      <!-- Typing Indicator -->
-      <div id="typing-indicator" class="typing-indicator hidden">
-        <span></span><span></span><span></span>
+      <div class="chatgpt-stream">
+        <div id="chat-box" class="chat-box chatgpt-box">
+          <div class="chat-msg bot-msg animate-in">
+            💬 Hello! I'm your Academic Assistant.<br>
+            How can I help you today?
+          </div>
+        </div>
+
+        <div id="typing-indicator" class="typing-indicator hidden">
+          <span></span><span></span><span></span>
+        </div>
       </div>
 
-      <!-- Suggestions Chips -->
-      <div id="suggestions-container" class="suggestions-container">
-        <!-- Suggestions will be injected here -->
+      <div class="chatgpt-composer-wrap">
+        <div id="suggestions-container" class="suggestions-container"></div>
+
+        <div class="input-row chatgpt-input-row">
+          <input type="text" id="user-input" class="input-box" placeholder="Message VELAI Academic Assistant..." autocomplete="off">
+          <button id="voice-btn" class="voice-btn" title="Voice Input"><i class="fas fa-microphone"></i></button>
+          <button id="send-btn" class="send-btn" title="Send"><i class="fas fa-paper-plane"></i></button>
+        </div>
+
+        <div class="footer" style="margin-top:6px; font-size:0.74rem; opacity:0.65;">
+          © 2026 VEL TECH HIGH TECH • Academic AI Helpdesk
+        </div>
       </div>
-
-      <!-- 🔥 INPUT + SEND + VOICE -->
-      <div class="input-row">
-        <input type="text" id="user-input" class="input-box" placeholder="Ask me something..." autocomplete="off">
-
-        <button id="send-btn" class="send-btn" title="Send">
-          <i class="fas fa-paper-plane"></i>
-        </button>
-
-        <button id="voice-btn" class="voice-btn" title="Voice Input">
-          <i class="fas fa-microphone"></i>
-        </button>
-      </div>
-
-      <!-- FOOTER -->
-      <div class="footer">
-        © 2026 VEL TECH | <a href="/login" style="color:inherit; text-decoration:none;"><i class="fas fa-lock"></i> Staff Portal</a>
-      </div>
-
-    </div>
+    </main>
   </div>
+
+  <script>
+    function askTopic(text) {
+      const inp = document.getElementById('user-input');
+      if (inp) {
+        inp.value = text;
+        document.getElementById('send-btn').click();
+      }
+    }
+  </script>
 
   <!-- SCRIPT -->
   <script src="/static/js/script.js"></script>
+    <script src="/static/js/theme.js"></script>
 </body>
 
 </html>

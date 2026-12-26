@@ -4,84 +4,277 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Admin Login - Vel Tech</title>
+    <title>VELAI. Login | Institutional E-Governance Portal - Vel Tech High Tech</title>
     <link rel="stylesheet" href="/static/css/style.css">
     <link rel="stylesheet" href="/static/css/attendance.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <style>
+        body {
+            background:
+                linear-gradient(135deg, rgba(9, 17, 30, 0.60), rgba(15, 23, 42, 0.72)),
+                url('/static/images/campus_bg.jpg') no-repeat center center fixed !important;
+            background-size: cover !important;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
         .login-box {
-            max-width: 400px;
-            margin: 100px auto;
-            background: var(--glass);
-            backdrop-filter: blur(12px);
-            border: 1px solid var(--glass-border);
-            padding: 40px;
+            width: 100%;
+            max-width: 450px;
+            margin: 0 auto;
+            background: rgba(15, 23, 42, 0.84);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(56, 189, 248, 0.28);
+            padding: 28px 32px;
             border-radius: 24px;
             text-align: center;
-            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
+            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.55);
         }
-
-        .login-box img {
-            width: 80px;
-            margin-bottom: 20px;
+        .login-box .form-group {
+            margin-bottom: 12px;
         }
-
-        .login-btn {
-            margin-top: 20px;
+        .login-box h1 {
+            font-size: 1.65rem;
+        }
+        .role-tabs {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+        .role-tab {
+            padding: 10px 6px;
+            border-radius: 10px;
+            border: 1px solid var(--glass-border);
+            background: rgba(255,255,255,0.04);
+            color: var(--text-light);
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.85rem;
+        }
+        .role-tab.active {
+            background: var(--primary-gradient);
+            border-color: transparent;
+            color: #fff;
+        }
+        .captcha-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-top: 8px;
+        }
+        .captcha-badge {
+            padding: 10px 14px;
+            border-radius: 10px;
+            background: rgba(79, 172, 254, 0.15);
+            border: 1px solid var(--primary);
+            font-weight: 800;
+            letter-spacing: 1px;
+            white-space: nowrap;
+        }
+        .guest-btn {
+            display: block;
+            margin-top: 16px;
+            padding: 10px;
+            border-radius: 12px;
+            border: 1px dashed var(--glass-border);
+            color: var(--primary);
+            text-decoration: none;
+            font-size: 0.9rem;
+            font-weight: 600;
         }
     </style>
 </head>
 
 <body>
     <div class="login-box animate-in">
-        <i class="fas fa-lock" style="font-size: 3rem; margin-bottom: 15px; color: var(--primary);"></i>
-        <h1>Admin Portal</h1>
-        <p class="subtitle">Enter credentials to access reports and registration.</p>
+        <i class="fas fa-graduation-cap" style="font-size: 2.8rem; margin-bottom: 10px; color: var(--primary);"></i>
+        <h1 style="margin-bottom: 4px;">VELAI. Portal</h1>
+        <p class="subtitle" style="margin-bottom: 20px;">Institutional E-Governance Login — Vel Tech High Tech</p>
 
-        <div class="form-group">
-            <label>Username</label>
+        <div class="role-tabs" style="grid-template-columns: repeat(4, 1fr);">
+            <button type="button" class="role-tab active" onclick="setRole('admin', this)"><i class="fas fa-user-shield"></i> Admin</button>
+            <button type="button" class="role-tab" onclick="setRole('faculty', this)"><i class="fas fa-chalkboard-teacher"></i> Faculty</button>
+            <button type="button" class="role-tab" onclick="setRole('student', this)"><i class="fas fa-user-graduate"></i> Student</button>
+            <button type="button" class="role-tab" onclick="setRole('register', this)"><i class="fas fa-user-plus"></i> Register</button>
+        </div>
+
+        <div class="form-group" id="reg-role-group" style="text-align:left; display:none;">
+            <label>Account Type</label>
+            <select id="reg-role" class="form-input" onchange="toggleRegFields()">
+                <option value="student">Student</option>
+                <option value="admin">Admin / Faculty</option>
+            </select>
+        </div>
+
+        <div class="form-group" id="name-group" style="text-align:left; display:none;">
+            <label>Full Name</label>
+            <input type="text" id="fullname" class="form-input" placeholder="e.g. Sanjai Kumar">
+        </div>
+
+        <div class="form-group" style="text-align:left;">
+            <label id="id-label">Admin Username</label>
             <input type="text" id="username" class="form-input" placeholder="admin">
         </div>
 
-        <div class="form-group">
+        <div class="form-group" id="pass-group" style="text-align:left;">
             <label>Password</label>
             <input type="password" id="password" class="form-input" placeholder="••••••••">
         </div>
 
-        <button onclick="handleLogin()" class="action-btn login-btn">
-            <i class="fas fa-sign-in-alt"></i> Login securely
+        <div class="form-group" style="text-align:left;">
+            <label>Security Verification</label>
+            <div class="captcha-row">
+                <span id="captcha-question" class="captcha-badge"></span>
+                <input type="number" id="captcha-input" class="form-input" placeholder="Answer">
+                <button type="button" onclick="generateCaptcha()" title="Refresh Captcha" style="background:none; border:none; color:var(--primary); cursor:pointer; font-size:1.1rem;">
+                    <i class="fas fa-sync-alt"></i>
+                </button>
+            </div>
+        </div>
+
+        <button onclick="handleLogin()" id="submit-btn" class="action-btn" style="margin-top: 18px;">
+            <i class="fas fa-sign-in-alt"></i> Sign In Securely
         </button>
 
         <p id="login-error" style="color: #f87171; margin-top: 15px; display: none;"></p>
+        <p id="login-success" style="color: #4ade80; margin-top: 15px; display: none;"></p>
 
-        <div style="margin-top: 20px;">
-            <a href="/" style="color: var(--primary); text-decoration: none; font-size: 0.9rem;">
-                <i class="fas fa-arrow-left"></i> Back to Chatbot
-            </a>
-        </div>
+        <a href="/" class="guest-btn">
+            👋 Continue as Guest (Public AI Chat)
+        </a>
     </div>
 
     <script>
+        let selectedRole = 'admin';
+        let captchaAnswer = 0;
+
+        function generateCaptcha() {
+            const a = Math.floor(Math.random() * 9) + 1;
+            const b = Math.floor(Math.random() * 9) + 1;
+            captchaAnswer = a + b;
+            document.getElementById('captcha-question').innerText = `${a} + ${b} = ?`;
+            document.getElementById('captcha-input').value = '';
+        }
+
+        function toggleRegFields() {
+            const r = document.getElementById('reg-role').value;
+            const nameGroup = document.getElementById('name-group');
+            const passGroup = document.getElementById('pass-group');
+            const label = document.getElementById('id-label');
+            const input = document.getElementById('username');
+            if (r === 'student') {
+                nameGroup.style.display = 'block';
+                passGroup.style.display = 'none';
+                label.innerText = 'Student Roll Number';
+                input.placeholder = 'e.g. 444 or 13885';
+            } else {
+                nameGroup.style.display = 'none';
+                passGroup.style.display = 'block';
+                label.innerText = 'New Username';
+                input.placeholder = 'e.g. sanjai';
+            }
+        }
+
+        function setRole(role, btn) {
+            selectedRole = role;
+            document.querySelectorAll('.role-tab').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            const label = document.getElementById('id-label');
+            const input = document.getElementById('username');
+            const passGroup = document.getElementById('pass-group');
+            const regRoleGroup = document.getElementById('reg-role-group');
+            const nameGroup = document.getElementById('name-group');
+            const submitBtn = document.getElementById('submit-btn');
+            document.getElementById('login-error').style.display = 'none';
+            document.getElementById('login-success').style.display = 'none';
+
+            if (role === 'register') {
+                regRoleGroup.style.display = 'block';
+                submitBtn.innerHTML = '<i class="fas fa-user-plus"></i> Create Account';
+                toggleRegFields();
+                return;
+            }
+
+            regRoleGroup.style.display = 'none';
+            nameGroup.style.display = 'none';
+            submitBtn.innerHTML = '<i class="fas fa-sign-in-alt"></i> Sign In Securely';
+
+            if (role === 'student') {
+                label.innerText = 'Student Roll Number (e.g. 444 or 13885)';
+                input.placeholder = 'Enter registered Roll No';
+                passGroup.style.display = 'none';
+            } else if (role === 'faculty') {
+                label.innerText = 'Faculty / Staff ID';
+                input.placeholder = 'staff or admin';
+                passGroup.style.display = 'block';
+            } else {
+                label.innerText = 'Admin Username';
+                input.placeholder = 'admin';
+                passGroup.style.display = 'block';
+            }
+        }
+
         async function handleLogin() {
-            const user = document.getElementById('username').value;
+            const user = document.getElementById('username').value.trim();
             const pass = document.getElementById('password').value;
+            const cap = parseInt(document.getElementById('captcha-input').value.trim(), 10);
             const errorEl = document.getElementById('login-error');
+            const successEl = document.getElementById('login-success');
+            errorEl.style.display = 'none';
+            successEl.style.display = 'none';
+
+            if (cap !== captchaAnswer) {
+                errorEl.innerText = 'Incorrect security verification answer. Please try again.';
+                errorEl.style.display = 'block';
+                generateCaptcha();
+                return;
+            }
+
+            if (selectedRole === 'register') {
+                const regRole = document.getElementById('reg-role').value;
+                const fullname = document.getElementById('fullname').value.trim();
+                const res = await fetch('/api/register_account', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ role: regRole, name: fullname, username: user, password: pass })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    successEl.innerText = data.message;
+                    successEl.style.display = 'block';
+                    generateCaptcha();
+                } else {
+                    errorEl.innerText = data.message;
+                    errorEl.style.display = 'block';
+                    generateCaptcha();
+                }
+                return;
+            }
 
             const res = await fetch('/api/login', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ username: user, password: pass })
+                body: JSON.stringify({ role: selectedRole, username: user, password: pass })
             });
 
             const data = await res.json();
-            console.log("Login Attempt Response:", data);
             if (data.success) {
-                window.location.href = '/report';
+                if (selectedRole === 'student' && data.roll) {
+                    localStorage.setItem('veltech_roll', data.roll);
+                }
+                window.location.href = data.redirect || '/report';
             } else {
                 errorEl.innerText = data.message;
                 errorEl.style.display = 'block';
+                generateCaptcha();
             }
         }
+
+        window.onload = generateCaptcha;
     </script>
 </body>
 

@@ -1,23 +1,25 @@
 /* ================= GLOBAL ================= */
 :root {
-  --primary: #4facfe;
-  --secondary: #00f2fe;
-  --accent: #c746a9;
-  --bg-dark: #0f172a;
+  --primary: #38bdf8;
+  --secondary: #60a5fa;
+  --accent: #1d4ed8;
+  --primary-gradient: linear-gradient(135deg, #1d4ed8, #3b82f6);
+  --bg-dark: #09111e;
   --text-light: #f8fafc;
-  --glass: rgba(255, 255, 255, 0.05);
-  --glass-border: rgba(255, 255, 255, 0.1);
+  --glass: rgba(56, 189, 248, 0.06);
+  --glass-border: rgba(56, 189, 248, 0.18);
 }
 
 /* Light Mode Theme */
 :root.light-mode {
   --primary: #2563eb;
   --secondary: #0ea5e9;
-  --accent: #d946ef;
-  --bg-dark: #cbd5e1;
+  --accent: #1e40af;
+  --primary-gradient: linear-gradient(135deg, #1e40af, #2563eb);
+  --bg-dark: #e2e8f0;
   --text-light: #0f172a;
-  --glass: rgba(255, 255, 255, 0.6);
-  --glass-border: rgba(0, 0, 0, 0.15);
+  --glass: rgba(255, 255, 255, 0.75);
+  --glass-border: rgba(37, 99, 235, 0.2);
 }
 
 * {
@@ -427,4 +429,376 @@ body.light-mode {
   .chat-box {
     height: 350px;
   }
+}
+
+/* Global Dark Dropdown Styling */
+select,
+select.form-input {
+  color-scheme: dark;
+}
+
+select option {
+  background-color: #0f172a;
+  color: #f8fafc;
+}
+
+body.light-mode select,
+body.light-mode select.form-input {
+  color-scheme: light;
+}
+
+body.light-mode select option {
+  background-color: #ffffff;
+  color: #0f172a;
+}
+
+/* ================= VELAI CHAT STUDIO UI/UX ================= */
+.main-wrapper {
+  max-width: 920px !important;
+  width: 95% !important;
+  height: calc(100vh - 100px) !important;
+  margin: 14px auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+  background: rgba(15, 23, 42, 0.82);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(56, 189, 248, 0.22);
+  border-radius: 22px;
+  overflow: hidden;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+
+body.light-mode .main-wrapper {
+  background: rgba(255, 255, 255, 0.95);
+  border-color: rgba(37, 99, 235, 0.2);
+  box-shadow: 0 20px 50px rgba(37, 99, 235, 0.12);
+}
+
+body.light-mode .navbar {
+  background: rgba(255, 255, 255, 0.92);
+  border-bottom: 1px solid rgba(37, 99, 235, 0.18);
+}
+
+body.light-mode .navbar .nav-logo,
+body.light-mode .navbar .nav-links a {
+  color: #0f172a;
+}
+
+body.light-mode .navbar .nav-links a.active {
+  color: #ffffff;
+}
+
+.header-gradient {
+  width: 100% !important;
+  max-width: 100% !important;
+  border-radius: 0 !important;
+  padding: 15px 24px !important;
+  background: linear-gradient(135deg, #1d4ed8, #2563eb, #0ea5e9) !important;
+  color: #ffffff !important;
+  flex-shrink: 0;
+}
+
+.header-gradient .header-title,
+.header-gradient button {
+  color: #ffffff !important;
+}
+
+.academic-helps-card {
+  width: 100% !important;
+  max-width: 100% !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  border-left: none !important;
+  border-right: none !important;
+  background: rgba(56, 189, 248, 0.06) !important;
+  padding: 10px 24px !important;
+  font-size: 0.85rem;
+  flex-shrink: 0;
+}
+
+.chat-section {
+  flex: 1 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  min-height: 0 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  padding: 14px 22px 14px !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  border: none !important;
+}
+
+.chat-box {
+  flex: 1 !important;
+  height: auto !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  padding: 16px !important;
+  border-radius: 16px !important;
+  background: rgba(7, 11, 18, 0.45) !important;
+  border: 1px solid rgba(56, 189, 248, 0.14);
+}
+
+body.light-mode .chat-box {
+  background: #f8fafc !important;
+  border-color: rgba(37, 99, 235, 0.15);
+}
+
+.suggestions-container {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 8px !important;
+  overflow-x: visible !important;
+  padding: 10px 0 6px !important;
+  flex-shrink: 0;
+}
+
+.input-row {
+  gap: 10px !important;
+  margin-top: 4px !important;
+  flex-shrink: 0;
+}
+
+.input-box {
+  border-radius: 14px !important;
+  padding: 12px 16px !important;
+}
+
+.footer {
+  margin-top: 8px !important;
+  font-size: 0.78rem !important;
+  flex-shrink: 0;
+}
+
+/* ================= CHATGPT-STYLE SPLIT LAYOUT (BLUE THEME) ================= */
+.chatgpt-shell {
+  display: flex;
+  height: calc(100vh - 112px);
+  width: 100%;
+  overflow: hidden;
+}
+
+.chatgpt-sidebar {
+  width: 260px;
+  background: rgba(15, 23, 42, 0.92);
+  border-right: 1px solid rgba(56, 189, 248, 0.18);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+body.light-mode .chatgpt-sidebar {
+  background: #ffffff;
+  border-right-color: rgba(37, 99, 235, 0.18);
+}
+
+.new-chat-btn {
+  width: 100%;
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  background: linear-gradient(135deg, #1d4ed8, #3b82f6);
+  color: #ffffff;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: center;
+}
+
+.sidebar-label {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: #94a3b8;
+  margin-top: 6px;
+  padding: 0 4px;
+}
+
+.sidebar-topics {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  overflow-y: auto;
+}
+
+.topic-btn {
+  text-align: left;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  color: var(--text-light);
+  font-size: 0.86rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transition: background 0.2s;
+}
+
+.topic-btn:hover {
+  background: rgba(56, 189, 248, 0.14);
+  color: var(--primary);
+}
+
+.sidebar-bottom {
+  border-top: 1px solid rgba(56, 189, 248, 0.16);
+  padding-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sidebar-action-btn {
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(56, 189, 248, 0.18);
+  background: rgba(56, 189, 248, 0.06);
+  color: var(--text-light);
+  font-size: 0.85rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.chatgpt-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.chatgpt-header {
+  padding: 12px 28px;
+  border-bottom: 1px solid rgba(56, 189, 248, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+
+.bot-badge {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #1d4ed8, #3b82f6);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.chatgpt-stream {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 10px 20px 0;
+}
+
+.chatgpt-box {
+  width: 100%;
+  max-width: 780px;
+  background: transparent !important;
+  border: none !important;
+  padding: 10px 6px !important;
+}
+
+.chatgpt-composer-wrap {
+  width: 100%;
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 6px 20px 14px;
+  flex-shrink: 0;
+}
+
+.chatgpt-input-row {
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  border-radius: 18px;
+  padding: 6px 8px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+
+body.light-mode .chatgpt-input-row {
+  background: #ffffff;
+  border-color: rgba(37, 99, 235, 0.25);
+  box-shadow: 0 8px 24px rgba(37, 99, 235, 0.08);
+}
+
+.chatgpt-input-row .input-box {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+@media (max-width: 768px) {
+  .chatgpt-sidebar {
+    display: none;
+  }
+}
+
+/* ================= GLOBAL LIGHT MODE FOR INNER PAGES ================= */
+body.light-mode .academics-container,
+body.light-mode .egov-container,
+body.light-mode .attendance-container,
+body.light-mode .bonafide-container,
+body.light-mode .curr-container,
+body.light-mode .fac-container {
+  background: rgba(255, 255, 255, 0.92) !important;
+  border-color: rgba(37, 99, 235, 0.2) !important;
+  color: #0f172a !important;
+  box-shadow: 0 20px 50px rgba(37, 99, 235, 0.1) !important;
+}
+
+body.light-mode .acad-card,
+body.light-mode .egov-card,
+body.light-mode .fac-card,
+body.light-mode .roll-bar,
+body.light-mode .stat-card {
+  background: #f8fafc !important;
+  border-color: rgba(37, 99, 235, 0.18) !important;
+  color: #0f172a !important;
+}
+
+body.light-mode .tab-btn,
+body.light-mode .sem-pill {
+  background: #eff6ff !important;
+  color: #1e3a8a !important;
+  border-color: rgba(37, 99, 235, 0.2) !important;
+}
+
+body.light-mode .tab-btn.active,
+body.light-mode .sem-pill.active {
+  background: linear-gradient(135deg, #1d4ed8, #3b82f6) !important;
+  color: #ffffff !important;
+}
+
+body.light-mode .form-input {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border-color: rgba(37, 99, 235, 0.25) !important;
+}
+
+body.light-mode .report-table th {
+  background: #eff6ff !important;
+  color: #1d4ed8 !important;
+}
+
+body.light-mode .report-table td {
+  color: #0f172a !important;
+  border-bottom-color: rgba(37, 99, 235, 0.12) !important;
+}
+
+body.light-mode .subtitle {
+  color: #475569 !important;
 }

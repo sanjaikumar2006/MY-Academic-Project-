@@ -1,6 +1,6 @@
 flask
-opencv-python
+gunicorn
+opencv-python-headless<5
 numpy
 Pillow
-face_recognition
 werkzeug

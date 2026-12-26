@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bonafide Certificate Portal - VELAI | Vel Tech High Tech</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="/static/css/attendance.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        .bonafide-container {
+            max-width: 1000px;
+            margin: 30px auto;
+            padding: 30px;
+            background: var(--glass);
+            backdrop-filter: blur(16px);
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+        }
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 14px;
+            margin-bottom: 16px;
+        }
+        .badge { display:inline-block; padding:4px 10px; border-radius:999px; font-size:0.75rem; font-weight:700; }
+        .badge-pending { background: rgba(245,158,11,0.2); color: #fbbf24; }
+        .badge-approved { background: rgba(74,222,128,0.2); color: #4ade80; }
+        .badge-rejected { background: rgba(244,63,94,0.2); color: #fb7185; }
+    </style>
+</head>
+
+<body>
+    <nav class="navbar">
+        <div class="nav-logo">
+            <i class="fas fa-graduation-cap"></i> <span>Vel Tech High Tech</span>
+        </div>
+        <ul class="nav-links">
+            <li><a href="/dashboard"><i class="fas fa-arrow-left"></i> Back to Dashboard</a></li>
+            <li><a href="/bonafide" class="active"><i class="fas fa-certificate"></i> Bonafide Portal</a></li>
+            <li>
+                <button onclick="toggleTheme()" id="theme-btn" title="Toggle Dark/Light Mode" style="background:none; border:none; color:var(--text-light); cursor:pointer; font-size:1.15rem; padding:5px;">
+                    <i class="fas fa-moon"></i>
+                </button>
+            </li>
+        </ul>
+    </nav>
+
+    <div class="bonafide-container animate-in">
+        <h1><i class="fas fa-certificate"></i> VELAI Bonafide & Certificate Portal</h1>
+        <p class="subtitle">Apply for official Bonafide, Fee Structure, or Course Completion certificates and download verified PDF copies.</p>
+
+        <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-bottom:24px; padding:14px 18px; background:rgba(56,189,248,0.06); border:1px solid var(--glass-border); border-radius:14px;">
+            <label style="font-weight:600;"><i class="fas fa-id-card"></i> Student Roll No:</label>
+            <input type="text" id="bf-roll" class="form-input" style="max-width:200px;" placeholder="e.g. 444">
+            <button onclick="loadBonafides()" class="action-btn" style="width:auto; padding:10px 20px;">
+                <i class="fas fa-sync-alt"></i> Load My Requests
+            </button>
+        </div>
+
+        <div style="background:rgba(56,189,248,0.05); border:1px solid var(--glass-border); border-radius:18px; padding:22px; margin-bottom:24px;">
+            <h3 style="margin-bottom:14px;"><i class="fas fa-file-signature"></i> New Certificate Application</h3>
+            <div class="form-grid">
+                <select id="bf-type" class="form-input">
+                    <option value="Bonafide Certificate">Bonafide Certificate</option>
+                    <option value="Fee Structure Certificate">Fee Structure Certificate</option>
+                    <option value="Course Completion Certificate">Course Completion Certificate</option>
+                    <option value="Transfer Certificate (TC)">Transfer Certificate (TC)</option>
+                </select>
+                <input type="text" id="bf-dept" class="form-input" value="B.E. Computer Science & Engineering" placeholder="Department">
+                <input type="text" id="bf-year" class="form-input" value="2026-2027" placeholder="Academic Year">
+                <input type="text" id="bf-purpose" class="form-input" placeholder="Purpose (e.g. Education Loan / Passport / Internship)">
+            </div>
+            <button onclick="submitBonafide()" class="action-btn" style="width:auto; padding:10px 26px;">
+                <i class="fas fa-paper-plane"></i> Submit Application
+            </button>
+            <span id="bf-msg" style="margin-left:12px; font-size:0.88rem;"></span>
+        </div>
+
+        <h3 style="margin-bottom:12px;">My Certificate Requests</h3>
+        <div class="report-table-container">
+            <table class="report-table">
+                <thead>
+                    <tr><th>Certificate Type</th><th>Department</th><th>Purpose</th><th>Status</th><th>Download</th></tr>
+                </thead>
+                <tbody id="bf-body">
+                    <tr><td colspan="5" style="text-align:center; color:#94a3b8;">Enter Roll Number above and click Load My Requests.</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- PRINTABLE CERTIFICATE MODAL -->
+    <div id="bfModal" style="display:none; position:fixed; inset:0; z-index:9999; background:rgba(0,0,0,0.85); align-items:center; justify-content:center; padding:20px;">
+        <div style="background:#fff; color:#0f172a; max-width:680px; width:100%; border-radius:16px; padding:40px; position:relative; border:4px double #1d4ed8;">
+            <button onclick="document.getElementById('bfModal').style.display='none'" style="position:absolute; top:12px; right:16px; background:none; border:none; font-size:24px; cursor:pointer;">&times;</button>
+            <div style="text-align:center; border-bottom:2px solid #1d4ed8; padding-bottom:14px; margin-bottom:22px;">
+                <h2 style="margin:0; color:#1d4ed8;">VEL TECH HIGH TECH</h2>
+                <p style="margin:4px 0 0; font-size:0.85rem; color:#475569;">Dr. Rangarajan Dr. Sakunthala Engineering College (Autonomous), Avadi, Chennai</p>
+            </div>
+            <h3 id="m-title" style="text-align:center; text-decoration:underline; margin-bottom:20px; color:#1e3a8a;">BONAFIDE CERTIFICATE</h3>
+            <p id="m-body" style="line-height:1.9; font-size:1.02rem; margin-bottom:28px;"></p>
+            <div style="display:flex; justify-content:space-between; font-size:0.88rem; color:#475569; margin-bottom:24px;">
+                <span id="m-code"></span>
+                <span>Principal / Authorized Signatory</span>
+            </div>
+            <button onclick="window.print()" style="background:#1d4ed8; color:#fff; border:none; padding:10px 22px; border-radius:8px; font-weight:600; cursor:pointer;">
+                <i class="fas fa-print"></i> Print / Save PDF
+            </button>
+        </div>
+    </div>
+
+    <script>
+        function applyTheme() {
+            const isLight = localStorage.getItem('veltech_theme') === 'light';
+            document.documentElement.classList.toggle('light-mode', isLight);
+            document.body.classList.toggle('light-mode', isLight);
+            document.getElementById('theme-btn').innerHTML = isLight ? '<i class="fas fa-sun"></i>' : '<i class="fas fa-moon"></i>';
+        }
+        function toggleTheme() {
+            const next = localStorage.getItem('veltech_theme') === 'light' ? 'dark' : 'light';
+            localStorage.setItem('veltech_theme', next);
+            applyTheme();
+        }
+
+        async function loadBonafides() {
+            const roll = document.getElementById('bf-roll').value.trim();
+            if (!roll) return;
+            localStorage.setItem('veltech_roll', roll);
+            const res = await fetch(`/api/certificates?roll=${encodeURIComponent(roll)}`);
+            const rows = await res.json();
+            const tbody = document.getElementById('bf-body');
+            tbody.innerHTML = rows.length ? '' : '<tr><td colspan="5" style="text-align:center; color:#94a3b8;">No certificate requests yet.</td></tr>';
+            rows.forEach(c => {
+                const cls = c.status === 'Approved' ? 'badge-approved' : (c.status === 'Rejected' ? 'badge-rejected' : 'badge-pending');
+                const btn = c.status === 'Approved'
+                    ? `<button onclick='openModal(${JSON.stringify(c)})' class="action-btn" style="padding:5px 12px; font-size:0.8rem;"><i class="fas fa-print"></i> Print</button>`
+                    : `<span style="color:#94a3b8; font-size:0.8rem;">${c.status}</span>`;
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td>${c.cert_type}</td><td>${c.department}</td><td>${c.purpose}</td><td><span class="badge ${cls}">${c.status}</span></td><td>${btn}</td>`;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function openModal(c) {
+            document.getElementById('m-title').innerText = c.cert_type.toUpperCase();
+            document.getElementById('m-body').innerText =
+                `This is to certify that ${c.student_name} (Roll No: ${c.roll_number}) is a bonafide student of ${c.department} during the academic year ${c.academic_year}. This certificate is issued for the purpose of ${c.purpose}.`;
+            document.getElementById('m-code').innerText = `Certificate Ref: ${c.issued_code}`;
+            document.getElementById('bfModal').style.display = 'flex';
+        }
+
+        async function submitBonafide() {
+            const roll = document.getElementById('bf-roll').value.trim();
+            const msg = document.getElementById('bf-msg');
+            if (!roll) { msg.style.color = '#f87171'; msg.innerText = 'Enter Roll Number first.'; return; }
+            const res = await fetch('/api/certificates', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    roll_number: roll,
+                    cert_type: document.getElementById('bf-type').value,
+                    department: document.getElementById('bf-dept').value.trim(),
+                    academic_year: document.getElementById('bf-year').value.trim(),
+                    purpose: document.getElementById('bf-purpose').value.trim()
+                })
+            });
+            const d = await res.json();
+            msg.style.color = d.success ? '#4ade80' : '#f87171';
+            msg.innerText = d.message;
+            if (d.success) { document.getElementById('bf-purpose').value = ''; await loadBonafides(); }
+        }
+
+        window.onload = async () => {
+            applyTheme();
+            const saved = localStorage.getItem('veltech_roll');
+            if (saved) {
+                document.getElementById('bf-roll').value = saved;
+                await loadBonafides();
+            }
+        };
+    </script>
+    <script src="/static/js/theme.js"></script>
+</body>
+
+</html>

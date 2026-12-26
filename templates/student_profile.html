@@ -47,9 +47,13 @@
             <i class="fas fa-graduation-cap"></i> <span>Vel Tech High Tech</span>
         </div>
         <ul class="nav-links">
-            <li><a href="/"><i class="fas fa-comment-dots"></i> Chatbot</a></li>
+            <li><a href="/dashboard"><i class="fas fa-arrow-left"></i> Back to Dashboard</a></li>
             <li><a href="/student_view" class="active"><i class="fas fa-user-circle"></i> My Profile</a></li>
-            <li><a href="/attendance"><i class="fas fa-camera"></i> Attendance</a></li>
+            <li>
+                <button onclick="toggleProfileTheme()" id="prof-theme-btn" title="Toggle Dark/Light Mode" style="background:none; border:none; color:var(--text-light); cursor:pointer; font-size:1.15rem; padding:5px;">
+                    <i class="fas fa-moon"></i>
+                </button>
+            </li>
         </ul>
     </nav>
 
@@ -67,7 +71,7 @@
         <div id="face-login-section" style="display: none; text-align: center; margin-bottom: 30px;">
             <div class="webcam-wrapper"
                 style="max-width:300px; margin: 0 auto 20px; border-radius: 50%; overflow: hidden; border: 4px solid var(--primary);">
-                <video id="login-video" autoplay style="width: 100%; height: 300px; object-fit: cover;"></video>
+                <video id="login-video" autoplay playsinline muted style="width: 100%; height: 300px; object-fit: cover;"></video>
             </div>
             <button id="biometric-btn" class="action-btn" style="width: 250px; background: var(--primary-gradient);">
                 <i class="fas fa-fingerprint"></i> Scan My Face to Login
@@ -82,14 +86,68 @@
         </div>
 
         <div id="profile-result" style="display: none;">
-            <div class="stat-card" style="margin-bottom: 20px;">
-                <h2 id="student-name-display" style="margin-bottom: 5px;">Student Name</h2>
-                <p id="roll-display">Roll Number</p>
+            <div class="stat-card" style="margin-bottom: 20px; text-align:left; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:15px;">
+                <div>
+                    <h2 id="student-name-display" style="margin-bottom: 5px;">Student Name</h2>
+                    <p id="roll-display" style="color:var(--primary); font-weight:600;">Roll Number</p>
+                    <p style="font-size:0.85rem; color:#94a3b8; margin-top:4px;">B.E. Computer Science & Engineering • 2026-2027</p>
+                </div>
+                <div style="text-align:right;">
+                    <div style="font-size:0.75rem; color:#94a3b8;">Saved CGPA</div>
+                    <div id="prof-cgpa" style="font-size:1.8rem; font-weight:800; color:var(--primary);">0.00</div>
+                </div>
             </div>
 
             <div class="percentage-ring" id="percent-ring" data-value="0%"></div>
             <p style="text-align: center; color: #94a3b8; margin-bottom: 30px;" id="stat-text">You have been present for
                 0 out of 0 days.</p>
+
+            <!-- EDITABLE STUDENT PROFILE DETAILS -->
+            <div style="background: rgba(56, 189, 248, 0.05); border: 1px solid var(--glass-border); border-radius: 18px; padding: 22px; margin-bottom: 28px;">
+                <h3 style="margin-bottom: 14px;"><i class="fas fa-id-card"></i> Student Personal & Academic Details</h3>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 14px;">
+                    <div>
+                        <label style="font-size:0.78rem; color:#94a3b8;">Email Address</label>
+                        <input type="email" id="prof-email" class="form-input" placeholder="student@velhightech.com">
+                    </div>
+                    <div>
+                        <label style="font-size:0.78rem; color:#94a3b8;">Phone Number</label>
+                        <input type="text" id="prof-phone" class="form-input" placeholder="+91 98765 43210">
+                    </div>
+                    <div>
+                        <label style="font-size:0.78rem; color:#94a3b8;">Department</label>
+                        <input type="text" id="prof-dept" class="form-input" placeholder="B.E. CSE">
+                    </div>
+                    <div>
+                        <label style="font-size:0.78rem; color:#94a3b8;">Batch</label>
+                        <input type="text" id="prof-batch" class="form-input" placeholder="2023 - 2027">
+                    </div>
+                    <div>
+                        <label style="font-size:0.78rem; color:#94a3b8;">Semester</label>
+                        <input type="text" id="prof-sem" class="form-input" placeholder="Sem 5">
+                    </div>
+                    <div>
+                        <label style="font-size:0.78rem; color:#94a3b8;">Section</label>
+                        <input type="text" id="prof-sec" class="form-input" placeholder="A">
+                    </div>
+                    <div>
+                        <label style="font-size:0.78rem; color:#94a3b8;">Mentor Name</label>
+                        <input type="text" id="prof-mentor" class="form-input" placeholder="Dr. K. Priya">
+                    </div>
+                    <div>
+                        <label style="font-size:0.78rem; color:#94a3b8;">Date of Birth</label>
+                        <input type="date" id="prof-dob" class="form-input">
+                    </div>
+                </div>
+                <div style="margin-bottom: 14px;">
+                    <label style="font-size:0.78rem; color:#94a3b8;">Residential Address</label>
+                    <input type="text" id="prof-address" class="form-input" placeholder="City, State, PIN">
+                </div>
+                <button onclick="saveStudentDetails()" class="action-btn" style="width:auto; padding:10px 24px;">
+                    <i class="fas fa-save"></i> Save Student Details
+                </button>
+                <span id="prof-save-msg" style="margin-left:12px; font-size:0.85rem;"></span>
+            </div>
 
             <h3><i class="fas fa-history"></i> Attendance Log</h3>
             <div class="report-table-container">
@@ -109,6 +167,7 @@
         <div id="error-msg" class="result-msg error" style="display: none;"></div>
     </div>
 
+    <script src="/static/js/webcam.js"></script>
     <script>
         let isFaceLogin = false;
 
@@ -133,12 +192,13 @@
         }
 
         document.getElementById('biometric-btn').onclick = async () => {
-            const video = document.getElementById('login-video');
-            const canvas = document.createElement('canvas');
-            canvas.width = video.videoWidth;
-            canvas.height = video.videoHeight;
-            canvas.getContext('2d').drawImage(video, 0, 0);
-            const frame = canvas.toDataURL('image/jpeg');
+            const frame = captureFrame('login-video');
+            if (!frame) {
+                const errorEl = document.getElementById('error-msg');
+                errorEl.innerText = "Camera is not ready or no webcam feed detected. Please allow camera access and wait a moment.";
+                errorEl.style.display = 'block';
+                return;
+            }
 
             const btn = document.getElementById('biometric-btn');
             btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Verifying...';
@@ -153,9 +213,18 @@
                 const data = await res.json();
                 if (data.success) {
                     document.getElementById('lookup-roll').value = data.roll;
+                    // Close camera and hide face-login section
+                    if (currentStream) {
+                        currentStream.getTracks().forEach(t => t.stop());
+                        currentStream = null;
+                    }
+                    isFaceLogin = false;
+                    document.getElementById('face-login-section').style.display = 'none';
+                    document.getElementById('id-lookup-section').style.display = 'flex';
+                    document.getElementById('toggle-btn').innerText = "Use Face ID Login instead";
+
                     await fetchProfile();
-                    // Close camera after success
-                    if (currentStream) currentStream.getTracks().forEach(t => t.stop());
+                    document.getElementById('profile-result').scrollIntoView({ behavior: 'smooth', block: 'start' });
                 } else {
                     const errorEl = document.getElementById('error-msg');
                     errorEl.innerText = data.message;
@@ -182,6 +251,26 @@
 
                 document.getElementById('student-name-display').innerText = data.name;
                 document.getElementById('roll-display').innerText = `ID: ${data.roll}`;
+                localStorage.setItem('veltech_roll', data.roll);
+
+                try {
+                    const idRes = await fetch(`/api/digital_id/${encodeURIComponent(data.roll)}`);
+                    const idData = await idRes.json();
+                    if (idData.success) {
+                        document.getElementById('prof-cgpa').innerText = idData.cgpa.toFixed(2);
+                    }
+                    const detRes = await fetch(`/api/student_details/${encodeURIComponent(data.roll)}`);
+                    const det = await detRes.json();
+                    document.getElementById('prof-email').value = det.email || '';
+                    document.getElementById('prof-phone').value = det.phone || '';
+                    document.getElementById('prof-dept').value = det.department || 'B.E. Computer Science & Engineering';
+                    document.getElementById('prof-batch').value = det.batch || '2023 - 2027';
+                    document.getElementById('prof-sem').value = det.semester || 'Sem 5';
+                    document.getElementById('prof-sec').value = det.section || 'A';
+                    document.getElementById('prof-mentor').value = det.mentor_name || 'Dr. K. Priya';
+                    document.getElementById('prof-dob').value = det.dob || '';
+                    document.getElementById('prof-address').value = det.address || '';
+                } catch (e) {}
 
                 const ring = document.getElementById('percent-ring');
                 ring.style.setProperty('--percentage', `${data.percentage}%`);
@@ -191,15 +280,25 @@
 
                 const tbody = document.getElementById('history-body');
                 tbody.innerHTML = '';
-                data.history.forEach(log => {
+                if (data.history.length === 0) {
                     const tr = document.createElement('tr');
                     tr.innerHTML = `
-                        <td>${log.date}</td>
-                        <td>${log.time}</td>
-                        <td><span style="color: #4ade80;"><i class="fas fa-check-circle"></i> Present</span></td>
+                        <td colspan="3" style="text-align: center; color: #94a3b8; padding: 20px;">
+                            No attendance records yet. <a href="/attendance" style="color: var(--primary); text-decoration: underline;">Mark Attendance now</a>
+                        </td>
                     `;
                     tbody.appendChild(tr);
-                });
+                } else {
+                    data.history.forEach(log => {
+                        const tr = document.createElement('tr');
+                        tr.innerHTML = `
+                            <td>${log.date}</td>
+                            <td>${log.time}</td>
+                            <td><span style="color: #4ade80;"><i class="fas fa-check-circle"></i> Present</span></td>
+                        `;
+                        tbody.appendChild(tr);
+                    });
+                }
             } else {
                 document.getElementById('profile-result').style.display = 'none';
                 const errorEl = document.getElementById('error-msg');
@@ -207,7 +306,54 @@
                 errorEl.style.display = 'block';
             }
         }
+
+        async function saveStudentDetails() {
+            const roll = document.getElementById('lookup-roll').value.trim();
+            const msg = document.getElementById('prof-save-msg');
+            if (!roll) return;
+            const payload = {
+                email: document.getElementById('prof-email').value,
+                phone: document.getElementById('prof-phone').value,
+                department: document.getElementById('prof-dept').value,
+                batch: document.getElementById('prof-batch').value,
+                semester: document.getElementById('prof-sem').value,
+                section: document.getElementById('prof-sec').value,
+                mentor_name: document.getElementById('prof-mentor').value,
+                dob: document.getElementById('prof-dob').value,
+                address: document.getElementById('prof-address').value
+            };
+            const res = await fetch(`/api/student_details/${encodeURIComponent(roll)}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const d = await res.json();
+            msg.style.color = d.success ? '#4ade80' : '#f87171';
+            msg.innerText = d.message;
+        }
+
+        function applyProfileTheme() {
+            const isLight = localStorage.getItem('veltech_theme') === 'light';
+            document.documentElement.classList.toggle('light-mode', isLight);
+            document.body.classList.toggle('light-mode', isLight);
+            document.getElementById('prof-theme-btn').innerHTML = isLight ? '<i class="fas fa-sun"></i>' : '<i class="fas fa-moon"></i>';
+        }
+        function toggleProfileTheme() {
+            const next = localStorage.getItem('veltech_theme') === 'light' ? 'dark' : 'light';
+            localStorage.setItem('veltech_theme', next);
+            applyProfileTheme();
+        }
+
+        window.onload = async () => {
+            applyProfileTheme();
+            const saved = localStorage.getItem('veltech_roll');
+            if (saved) {
+                document.getElementById('lookup-roll').value = saved;
+                await fetchProfile();
+            }
+        };
     </script>
+    <script src="/static/js/theme.js"></script>
 </body>
 
 </html>

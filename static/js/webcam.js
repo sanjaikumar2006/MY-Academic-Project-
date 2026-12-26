@@ -104,7 +104,7 @@ function captureFrame(videoId) {
 }
 
 function showResult(elementId, message, type) {
-    const el = document.getElementById(elementId);
+    const el = document.getElementById(elementId) || document.getElementById('error-msg');
     if (!el) return;
 
     el.innerHTML = message;

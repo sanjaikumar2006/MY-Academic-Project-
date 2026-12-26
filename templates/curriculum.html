@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Curriculum - VELAI | Vel Tech High Tech</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="/static/css/attendance.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        .curr-container {
+            max-width: 1080px;
+            margin: 30px auto;
+            padding: 30px;
+            background: var(--glass);
+            backdrop-filter: blur(16px);
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+        }
+        .sem-pills {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 22px;
+        }
+        .sem-pill {
+            padding: 8px 16px;
+            border-radius: 10px;
+            border: 1px solid var(--glass-border);
+            background: rgba(56, 189, 248, 0.06);
+            color: var(--text-light);
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.85rem;
+        }
+        .sem-pill.active {
+            background: var(--primary-gradient);
+            border-color: transparent;
+            color: #fff;
+        }
+        .cat-badge {
+            padding: 3px 9px;
+            border-radius: 999px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            background: rgba(56, 189, 248, 0.18);
+            color: var(--primary);
+        }
+    </style>
+</head>
+
+<body>
+    <nav class="navbar">
+        <div class="nav-logo">
+            <i class="fas fa-graduation-cap"></i> <span>Vel Tech High Tech</span>
+        </div>
+        <ul class="nav-links">
+            <li><a href="/dashboard"><i class="fas fa-arrow-left"></i> Back to Dashboard</a></li>
+            <li><a href="/curriculum" class="active"><i class="fas fa-book-open"></i> My Curriculum</a></li>
+            <li>
+                <button onclick="toggleCurrTheme()" id="curr-theme-btn" title="Toggle Dark/Light Mode" style="background:none; border:none; color:var(--text-light); cursor:pointer; font-size:1.15rem; padding:5px;">
+                    <i class="fas fa-moon"></i>
+                </button>
+            </li>
+        </ul>
+    </nav>
+
+    <div class="curr-container animate-in">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:15px; margin-bottom:18px;">
+            <div>
+                <h1><i class="fas fa-book-open"></i> My Curriculum (CBCS)</h1>
+                <p class="subtitle" style="margin-bottom:0;">B.E. Computer Science & Engineering — Regulation R2021 / Autonomous</p>
+            </div>
+            <div style="padding:12px 22px; background:rgba(56,189,248,0.1); border:1px solid var(--glass-border); border-radius:14px; text-align:center;">
+                <div style="font-size:0.75rem; color:#94a3b8;">Displayed Credits</div>
+                <div id="total-credits" style="font-size:1.6rem; font-weight:800; color:var(--primary);">0</div>
+            </div>
+        </div>
+
+        <div class="sem-pills">
+            <button class="sem-pill active" onclick="loadCurriculum('', this)">All Semesters</button>
+            <button class="sem-pill" onclick="loadCurriculum('1', this)">Sem 1</button>
+            <button class="sem-pill" onclick="loadCurriculum('2', this)">Sem 2</button>
+            <button class="sem-pill" onclick="loadCurriculum('3', this)">Sem 3</button>
+            <button class="sem-pill" onclick="loadCurriculum('4', this)">Sem 4</button>
+            <button class="sem-pill" onclick="loadCurriculum('5', this)">Sem 5</button>
+            <button class="sem-pill" onclick="loadCurriculum('6', this)">Sem 6</button>
+            <button class="sem-pill" onclick="loadCurriculum('7', this)">Sem 7</button>
+            <button class="sem-pill" onclick="loadCurriculum('8', this)">Sem 8</button>
+        </div>
+
+        <div class="report-table-container">
+            <table class="report-table">
+                <thead>
+                    <tr>
+                        <th>Sem</th>
+                        <th>Course Code</th>
+                        <th>Course Title</th>
+                        <th>Category</th>
+                        <th>L-T-P</th>
+                        <th>Credits</th>
+                        <th>Syllabus Focus</th>
+                    </tr>
+                </thead>
+                <tbody id="curr-body">
+                    <tr><td colspan="7" style="text-align:center; color:#94a3b8;">Loading curriculum...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        function applyCurrTheme() {
+            const isLight = localStorage.getItem('veltech_theme') === 'light';
+            document.documentElement.classList.toggle('light-mode', isLight);
+            document.body.classList.toggle('light-mode', isLight);
+            document.getElementById('curr-theme-btn').innerHTML = isLight ? '<i class="fas fa-sun"></i>' : '<i class="fas fa-moon"></i>';
+        }
+        function toggleCurrTheme() {
+            const next = localStorage.getItem('veltech_theme') === 'light' ? 'dark' : 'light';
+            localStorage.setItem('veltech_theme', next);
+            applyCurrTheme();
+        }
+
+        async function loadCurriculum(sem, btn) {
+            if (btn) {
+                document.querySelectorAll('.sem-pill').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+            }
+            const url = sem ? `/api/curriculum?semester=${sem}` : '/api/curriculum';
+            const res = await fetch(url);
+            const rows = await res.json();
+            const tbody = document.getElementById('curr-body');
+            tbody.innerHTML = '';
+            let credits = 0;
+            rows.forEach(c => {
+                credits += Number(c.credits || 0);
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>Sem ${c.semester}</td>
+                    <td><b>${c.course_code}</b></td>
+                    <td>${c.course_title}</td>
+                    <td><span class="cat-badge">${c.category}</span></td>
+                    <td>${c.ltp}</td>
+                    <td><b>${c.credits}</b></td>
+                    <td style="font-size:0.82rem; color:#94a3b8;">${c.syllabus_summary}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+            document.getElementById('total-credits').innerText = credits;
+        }
+
+        window.onload = () => { applyCurrTheme(); loadCurriculum('', null); };
+    </script>
+    <script src="/static/js/theme.js"></script>
+</body>
+
+</html>

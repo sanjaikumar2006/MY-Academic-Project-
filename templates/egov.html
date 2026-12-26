@@ -1,0 +1,1108 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VELAI E-Governance Portal - Vel Tech High Tech</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="/static/css/attendance.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        .egov-container {
+            max-width: 1050px;
+            margin: 30px auto;
+            padding: 30px;
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(18px);
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+        }
+        .roll-bar {
+            display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
+            padding: 15px 20px; background: rgba(255,255,255,0.04);
+            border: 1px solid var(--glass-border); border-radius: 16px; margin-bottom: 24px;
+        }
+        .tab-bar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 25px; }
+        .tab-btn {
+            padding: 10px 18px; border-radius: 12px; border: 1px solid var(--glass-border);
+            background: rgba(255,255,255,0.04); color: var(--text-light); cursor: pointer; font-weight: 600;
+        }
+        .tab-btn.active { background: var(--primary-gradient); border-color: transparent; color: #fff; }
+        .tab-panel { display: none; }
+        .tab-panel.active { display: block; }
+        .egov-card {
+            background: rgba(255,255,255,0.04); border: 1px solid var(--glass-border);
+            border-radius: 16px; padding: 20px; margin-bottom: 20px;
+        }
+        .form-grid {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+            gap: 12px; margin-bottom: 15px;
+        }
+        .badge { display:inline-block; padding:4px 10px; border-radius:999px; font-size:0.75rem; font-weight:700; }
+        .badge-pending, .badge-open { background: rgba(245,158,11,0.2); color: #fbbf24; }
+        .badge-approved, .badge-resolved, .badge-paid { background: rgba(74,222,128,0.2); color: #4ade80; }
+        .badge-rejected { background: rgba(244,63,94,0.2); color: #fb7185; }
+    </style>
+</head>
+
+<body>
+    <nav class="navbar">
+        <div class="nav-logo">
+            <i class="fas fa-graduation-cap"></i> <span>Vel Tech High Tech</span>
+        </div>
+        <ul class="nav-links">
+            <li><a href="/dashboard"><i class="fas fa-arrow-left"></i> Back to Dashboard</a></li>
+            <li><a href="#" class="active" id="egov-nav-pill"><i class="fas fa-landmark"></i> E-Governance</a></li>
+        </ul>
+    </nav>
+
+    <div class="egov-container animate-in">
+        <h1><i class="fas fa-landmark"></i> <span id="egov-page-title">VELAI Institutional E-Governance</span></h1>
+        <p class="subtitle" id="egov-page-subtitle">Bonafide & Digital Certificates, Grievance Redressal, Student Mentoring, and Fee & Dues Portal.</p>
+
+        <div class="roll-bar">
+            <label for="egov-roll" style="font-weight:600;"><i class="fas fa-id-card"></i> Student Roll / ID:</label>
+            <input type="text" id="egov-roll" class="form-input" style="max-width:220px;" placeholder="e.g. 444 or VH101">
+            <button onclick="loadEgovData()" class="action-btn" style="width:auto; padding:10px 22px;">
+                <i class="fas fa-sync-alt"></i> Load Portal
+            </button>
+            <span id="egov-roll-status" style="font-size:0.85rem; color:#94a3b8;"></span>
+        </div>
+
+        <div class="tab-bar">
+            <button class="tab-btn active" onclick="switchTab('certs', this)"><i class="fas fa-certificate"></i> Bonafide & Certificates</button>
+            <button class="tab-btn" onclick="switchTab('grievances', this)"><i class="fas fa-comment-medical"></i> Grievance & Feedback</button>
+            <button class="tab-btn" onclick="switchTab('mentoring', this)"><i class="fas fa-user-friends"></i> Mentoring Log</button>
+            <button class="tab-btn" onclick="switchTab('fees', this)"><i class="fas fa-rupee-sign"></i> Fees & Dues</button>
+            <button class="tab-btn" onclick="switchTab('exams', this)"><i class="fas fa-id-badge"></i> Exam Cell & Hall Ticket</button>
+            <button class="tab-btn" onclick="switchTab('idealab', this)"><i class="fas fa-microchip"></i> AICTE IDEA Lab</button>
+            <button class="tab-btn" onclick="switchTab('idcard', this)"><i class="fas fa-address-card"></i> Digital ID Card</button>
+            <button class="tab-btn" onclick="switchTab('library', this)"><i class="fas fa-book"></i> Digital Library</button>
+            <button class="tab-btn" onclick="switchTab('projects', this)"><i class="fas fa-project-diagram"></i> Projects & Internships</button>
+            <button class="tab-btn" onclick="switchTab('passes', this)"><i class="fas fa-bus"></i> Scholarship & Passes</button>
+            <button class="tab-btn" onclick="switchTab('alumni', this)"><i class="fas fa-user-tie"></i> Alumni Mentorship</button>
+            <button class="tab-btn" onclick="switchTab('hostel', this)"><i class="fas fa-bed"></i> Hostel & Mess</button>
+            <button class="tab-btn" onclick="switchTab('clubs', this)"><i class="fas fa-users"></i> Student Clubs</button>
+            <button class="tab-btn" onclick="switchTab('lostfound', this)"><i class="fas fa-search-location"></i> Lost & Found</button>
+            <button class="tab-btn" onclick="switchTab('circulars', this)"><i class="fas fa-newspaper"></i> Official Circulars</button>
+            <button class="tab-btn" onclick="switchTab('sports', this)"><i class="fas fa-dumbbell"></i> Sports & Gym</button>
+            <button class="tab-btn" onclick="switchTab('jobs', this)"><i class="fas fa-briefcase"></i> Job Board</button>
+        </div>
+
+        <!-- TAB 1: BONAFIDE & CERTIFICATES -->
+        <div id="tab-certs" class="tab-panel active">
+            <div class="egov-card">
+                <h3 style="margin-bottom:12px;"><i class="fas fa-file-signature"></i> Request Digital Certificate</h3>
+                <div class="form-grid">
+                    <select id="cert-type" class="form-input">
+                        <option value="Bonafide Certificate">Bonafide Certificate</option>
+                        <option value="Fee Structure Certificate">Fee Structure Certificate</option>
+                        <option value="Course Completion Certificate">Course Completion Certificate</option>
+                        <option value="Transfer Certificate (TC)">Transfer Certificate (TC)</option>
+                    </select>
+                    <input type="text" id="cert-dept" class="form-input" value="B.E. CSE" placeholder="Department">
+                    <input type="text" id="cert-year" class="form-input" value="2026-2027" placeholder="Academic Year">
+                    <input type="text" id="cert-purpose" class="form-input" placeholder="Purpose (e.g. Bank Loan / Passport / Internship)">
+                </div>
+                <button onclick="requestCert()" class="action-btn" style="width:auto; padding:10px 24px;">
+                    <i class="fas fa-paper-plane"></i> Submit Request
+                </button>
+                <span id="cert-msg" style="margin-left:12px; font-size:0.85rem;"></span>
+            </div>
+
+            <div class="report-table-container">
+                <table class="report-table">
+                    <thead>
+                        <tr><th>Type</th><th>Purpose</th><th>Dept</th><th>Status</th><th>Certificate</th></tr>
+                    </thead>
+                    <tbody id="cert-body">
+                        <tr><td colspan="5" style="text-align:center; color:#94a3b8;">Enter Roll Number above and click Load Portal.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- TAB 2: GRIEVANCE & FEEDBACK -->
+        <div id="tab-grievances" class="tab-panel">
+            <div class="egov-card">
+                <h3 style="margin-bottom:12px;"><i class="fas fa-bullhorn"></i> Submit Grievance or Academic Feedback</h3>
+                <div class="form-grid">
+                    <select id="griev-cat" class="form-input">
+                        <option value="Academic">Academic</option>
+                        <option value="Hostel & Mess">Hostel & Mess</option>
+                        <option value="Transport">Transport</option>
+                        <option value="Exam Cell">Exam Cell</option>
+                        <option value="General Feedback">General Feedback</option>
+                    </select>
+                    <input type="text" id="griev-subject" class="form-input" placeholder="Subject">
+                    <input type="text" id="griev-desc" class="form-input" placeholder="Describe your concern or feedback">
+                </div>
+                <button onclick="submitGrievance()" class="action-btn" style="width:auto; padding:10px 24px;">
+                    <i class="fas fa-check"></i> Submit
+                </button>
+                <span id="griev-msg" style="margin-left:12px; font-size:0.85rem;"></span>
+            </div>
+
+            <div class="report-table-container">
+                <table class="report-table">
+                    <thead>
+                        <tr><th>Category</th><th>Subject</th><th>Description</th><th>Status</th><th>Admin Reply</th></tr>
+                    </thead>
+                    <tbody id="griev-body">
+                        <tr><td colspan="5" style="text-align:center; color:#94a3b8;">Enter Roll Number above and click Load Portal.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- TAB 3: MENTORING LOG -->
+        <div id="tab-mentoring" class="tab-panel">
+            <h3 style="margin-bottom:12px;">Faculty Mentoring & Counseling Notes</h3>
+            <div class="report-table-container">
+                <table class="report-table">
+                    <thead>
+                        <tr><th>Date</th><th>Mentor</th><th>Counseling Notes</th><th>Action Plan</th></tr>
+                    </thead>
+                    <tbody id="mentor-body">
+                        <tr><td colspan="4" style="text-align:center; color:#94a3b8;">Enter Roll Number above and click Load Portal.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- TAB 4: FEES & DUES -->
+        <div id="tab-fees" class="tab-panel">
+            <h3 style="margin-bottom:12px;">Fee & Dues Status</h3>
+            <div class="report-table-container">
+                <table class="report-table">
+                    <thead>
+                        <tr><th>Fee Type</th><th>Amount (₹)</th><th>Due Date</th><th>Status</th><th>Receipt / Action</th></tr>
+                    </thead>
+                    <tbody id="fee-body">
+                        <tr><td colspan="5" style="text-align:center; color:#94a3b8;">Enter Roll Number above and click Load Portal.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- TAB 5: EXAM CELL & HALL TICKET -->
+        <div id="tab-exams" class="tab-panel">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:15px;">
+                <div>
+                    <h3>End-Semester Exam Schedule</h3>
+                    <p style="font-size:0.85rem; color:#94a3b8;">View exam dates, session timings, and hall allocation.</p>
+                </div>
+                <button onclick="openHallTicket()" class="action-btn" style="width:auto; padding:10px 20px;">
+                    <i class="fas fa-print"></i> Download Hall Ticket
+                </button>
+            </div>
+            <div class="report-table-container">
+                <table class="report-table">
+                    <thead><tr><th>Course Code</th><th>Subject</th><th>Date</th><th>Session</th><th>Hall</th></tr></thead>
+                    <tbody id="exam-body"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- TAB 6: AICTE IDEA LAB -->
+        <div id="tab-idealab" class="tab-panel">
+            <div class="egov-card">
+                <h3 style="margin-bottom:12px;"><i class="fas fa-robot"></i> AICTE IDEA Lab Equipment Booking</h3>
+                <div class="form-grid">
+                    <select id="lab-equip" class="form-input">
+                        <option value="3D Printer (Prusa MK4)">3D Printer (Prusa MK4)</option>
+                        <option value="Laser Cutter">Laser Cutter</option>
+                        <option value="PCB Milling Machine">PCB Milling Machine</option>
+                        <option value="IoT & Embedded Workstation">IoT & Embedded Workstation</option>
+                        <option value="NVIDIA AI Workstation">NVIDIA AI Workstation</option>
+                    </select>
+                    <input type="text" id="lab-project" class="form-input" placeholder="Project / Prototype Title">
+                    <input type="date" id="lab-date" class="form-input">
+                    <select id="lab-slot" class="form-input">
+                        <option value="10:00 AM - 12:00 PM">10:00 AM - 12:00 PM</option>
+                        <option value="02:00 PM - 04:00 PM">02:00 PM - 04:00 PM</option>
+                    </select>
+                </div>
+                <button onclick="bookIdeaLab()" class="action-btn" style="width:auto; padding:10px 24px;">
+                    <i class="fas fa-calendar-plus"></i> Book Lab Slot
+                </button>
+                <span id="lab-msg" style="margin-left:12px; font-size:0.85rem;"></span>
+            </div>
+            <div class="report-table-container">
+                <table class="report-table">
+                    <thead><tr><th>Equipment</th><th>Project</th><th>Date</th><th>Slot</th><th>Status</th></tr></thead>
+                    <tbody id="lab-body">
+                        <tr><td colspan="5" style="text-align:center; color:#94a3b8;">Enter Roll Number above and click Load Portal.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- TAB 7: DIGITAL STUDENT ID CARD -->
+        <div id="tab-idcard" class="tab-panel">
+            <div id="digital-id-box" style="max-width:440px; margin:10px auto; background:linear-gradient(135deg, #1e3a8a, #2563eb, #0ea5e9); border-radius:22px; padding:28px; color:#fff; box-shadow:0 20px 45px rgba(37,99,235,0.35);">
+                <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(255,255,255,0.25); padding-bottom:12px; margin-bottom:18px;">
+                    <div>
+                        <div style="font-weight:800; font-size:1.1rem;">VEL TECH HIGH TECH</div>
+                        <div style="font-size:0.75rem; opacity:0.85;">VELAI Digital Student Pass</div>
+                    </div>
+                    <i class="fas fa-graduation-cap" style="font-size:1.8rem;"></i>
+                </div>
+                <h2 id="id-name" style="margin-bottom:4px;">Enter Roll Number</h2>
+                <div id="id-dept" style="font-size:0.85rem; opacity:0.9; margin-bottom:16px;">B.E. Computer Science & Engineering</div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; font-size:0.85rem; background:rgba(0,0,0,0.2); padding:14px; border-radius:14px; margin-bottom:16px;">
+                    <div><span style="opacity:0.75;">Roll No:</span> <b id="id-roll">-</b></div>
+                    <div><span style="opacity:0.75;">Year:</span> <b id="id-year">2026-2027</b></div>
+                    <div><span style="opacity:0.75;">Attendance:</span> <b id="id-att">0%</b></div>
+                    <div><span style="opacity:0.75;">CGPA:</span> <b id="id-cgpa">0.00</b></div>
+                </div>
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <span id="id-code" style="font-family:monospace; font-weight:700; letter-spacing:1px;">VHT-ID-000</span>
+                    <button onclick="window.print()" style="background:#fff; color:#1e3a8a; border:none; padding:7px 14px; border-radius:8px; font-weight:700; cursor:pointer;">
+                        <i class="fas fa-print"></i> Print Pass
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 8: DIGITAL LIBRARY -->
+        <div id="tab-library" class="tab-panel">
+            <h3 style="margin-bottom:12px;"><i class="fas fa-book"></i> College Library Catalog</h3>
+            <div class="report-table-container" style="margin-bottom:24px;">
+                <table class="report-table">
+                    <thead><tr><th>Title</th><th>Author</th><th>Category</th><th>Available</th><th>Action</th></tr></thead>
+                    <tbody id="lib-books-body"></tbody>
+                </table>
+            </div>
+            <h3 style="margin-bottom:12px;">My Borrowed Books</h3>
+            <div class="report-table-container">
+                <table class="report-table">
+                    <thead><tr><th>Book Title</th><th>Issued</th><th>Due Date</th><th>Status</th><th>Action</th></tr></thead>
+                    <tbody id="lib-issued-body"><tr><td colspan="5" style="text-align:center; color:#94a3b8;">Enter Roll Number above to view borrowed books.</td></tr></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- TAB 9: PROJECTS & INTERNSHIPS -->
+        <div id="tab-projects" class="tab-panel">
+            <div class="egov-card">
+                <h3 style="margin-bottom:12px;"><i class="fas fa-project-diagram"></i> Log Project / Internship Milestone</h3>
+                <div class="form-grid">
+                    <select id="proj-type" class="form-input">
+                        <option value="Capstone Project">Capstone Project</option>
+                        <option value="Mini Project">Mini Project</option>
+                        <option value="Industry Internship">Industry Internship</option>
+                    </select>
+                    <input type="text" id="proj-title" class="form-input" placeholder="Project / Company Title">
+                    <input type="text" id="proj-guide" class="form-input" placeholder="Guide / Mentor Name">
+                    <input type="text" id="proj-mile" class="form-input" placeholder="Milestone (e.g. Review 1 Complete)">
+                </div>
+                <button onclick="saveProject()" class="action-btn" style="width:auto; padding:10px 24px;">
+                    <i class="fas fa-save"></i> Save Milestone
+                </button>
+                <span id="proj-msg" style="margin-left:12px; font-size:0.85rem;"></span>
+            </div>
+            <div class="report-table-container">
+                <table class="report-table">
+                    <thead><tr><th>Type</th><th>Title</th><th>Guide</th><th>Milestone</th><th>Status</th><th>Action</th></tr></thead>
+                    <tbody id="proj-body"><tr><td colspan="6" style="text-align:center; color:#94a3b8;">Enter Roll Number above to view projects.</td></tr></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- TAB 10: SCHOLARSHIP & CAMPUS PASSES -->
+        <div id="tab-passes" class="tab-panel">
+            <div class="egov-card">
+                <h3 style="margin-bottom:12px;"><i class="fas fa-id-card-alt"></i> Apply for Scholarship / Hostel / Bus Pass</h3>
+                <div class="form-grid">
+                    <select id="pass-type" class="form-input">
+                        <option value="Bus Pass">College Bus Pass</option>
+                        <option value="Hostel Pass">Hostel Resident Pass</option>
+                        <option value="Merit Scholarship">Merit Scholarship</option>
+                        <option value="First Graduate Scholarship">First Graduate Scholarship</option>
+                    </select>
+                    <input type="text" id="pass-details" class="form-input" placeholder="Route / Hostel Block / Scholarship Details">
+                </div>
+                <button onclick="applyPass()" class="action-btn" style="width:auto; padding:10px 24px;">
+                    <i class="fas fa-check"></i> Generate Pass / Apply
+                </button>
+                <span id="pass-msg" style="margin-left:12px; font-size:0.85rem;"></span>
+            </div>
+            <div class="report-table-container">
+                <table class="report-table">
+                    <thead><tr><th>Type</th><th>Details</th><th>Pass Code</th><th>Status</th></tr></thead>
+                    <tbody id="pass-body"><tr><td colspan="4" style="text-align:center; color:#94a3b8;">Enter Roll Number above to view passes.</td></tr></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- TAB 11: ALUMNI MENTORSHIP -->
+        <div id="tab-alumni" class="tab-panel">
+            <h3 style="margin-bottom:12px;"><i class="fas fa-user-tie"></i> Alumni Mentorship & Referral Directory</h3>
+            <div class="report-table-container" style="margin-bottom:24px;">
+                <table class="report-table">
+                    <thead><tr><th>Alumni</th><th>Batch</th><th>Company</th><th>Role</th><th>Domain</th><th>Action</th></tr></thead>
+                    <tbody id="alumni-dir-body"></tbody>
+                </table>
+            </div>
+            <h3 style="margin-bottom:12px;">My Mentorship Requests</h3>
+            <div class="report-table-container">
+                <table class="report-table">
+                    <thead><tr><th>Alumni</th><th>Company</th><th>Topic</th><th>Status</th></tr></thead>
+                    <tbody id="alumni-req-body"><tr><td colspan="4" style="text-align:center; color:#94a3b8;">No requests sent yet.</td></tr></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- TAB 12: HOSTEL & MESS -->
+        <div id="tab-hostel" class="tab-panel">
+            <h3 style="margin-bottom:12px;"><i class="fas fa-utensils"></i> Weekly Hostel Mess Menu</h3>
+            <div class="report-table-container" style="margin-bottom:24px;">
+                <table class="report-table">
+                    <thead><tr><th>Day</th><th>Breakfast</th><th>Lunch</th><th>Dinner</th></tr></thead>
+                    <tbody id="mess-menu-body"></tbody>
+                </table>
+            </div>
+            <div class="egov-card">
+                <h3 style="margin-bottom:12px;"><i class="fas fa-tools"></i> Room Maintenance / Mess Feedback</h3>
+                <div class="form-grid">
+                    <input type="text" id="h-room" class="form-input" placeholder="Block & Room (e.g. B-204)">
+                    <select id="h-type" class="form-input">
+                        <option value="Mess Feedback">Mess Feedback</option>
+                        <option value="Electrical / WiFi">Electrical / WiFi</option>
+                        <option value="Plumbing / Room">Plumbing / Room</option>
+                    </select>
+                    <input type="text" id="h-details" class="form-input" placeholder="Describe issue or feedback">
+                </div>
+                <button onclick="submitHostel()" class="action-btn" style="width:auto; padding:10px 24px;">Submit</button>
+                <span id="h-msg" style="margin-left:12px; font-size:0.85rem;"></span>
+            </div>
+            <div class="report-table-container">
+                <table class="report-table">
+                    <thead><tr><th>Room</th><th>Type</th><th>Details</th><th>Status</th></tr></thead>
+                    <tbody id="hostel-req-body"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- TAB 13: STUDENT CLUBS -->
+        <div id="tab-clubs" class="tab-panel">
+            <h3 style="margin-bottom:12px;"><i class="fas fa-users"></i> Campus Clubs & Extracurriculars</h3>
+            <div class="report-table-container" style="margin-bottom:24px;">
+                <table class="report-table">
+                    <thead><tr><th>Club Name</th><th>Coordinator</th><th>Schedule</th><th>Action</th></tr></thead>
+                    <tbody id="clubs-list-body"></tbody>
+                </table>
+            </div>
+            <h3 style="margin-bottom:12px;">My Club Memberships</h3>
+            <div class="report-table-container">
+                <table class="report-table">
+                    <thead><tr><th>Club Name</th><th>Role</th><th>Joined</th><th>Action</th></tr></thead>
+                    <tbody id="clubs-joined-body"><tr><td colspan="4" style="text-align:center; color:#94a3b8;">Not joined any clubs yet.</td></tr></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- TAB 14: LOST & FOUND -->
+        <div id="tab-lostfound" class="tab-panel">
+            <div class="egov-card">
+                <h3 style="margin-bottom:12px;"><i class="fas fa-search-location"></i> Report Lost or Found Item</h3>
+                <div class="form-grid">
+                    <select id="lf-type" class="form-input"><option value="Lost">Lost Item</option><option value="Found">Found Item</option></select>
+                    <input type="text" id="lf-name" class="form-input" placeholder="Item Name (e.g. Calculator / ID Card)">
+                    <input type="text" id="lf-loc" class="form-input" placeholder="Location (e.g. Central Library)">
+                    <input type="text" id="lf-contact" class="form-input" placeholder="Phone / Contact">
+                </div>
+                <button onclick="postLostFound()" class="action-btn" style="width:auto; padding:10px 24px;">Post Item</button>
+                <span id="lf-msg" style="margin-left:12px; font-size:0.85rem;"></span>
+            </div>
+            <div class="report-table-container">
+                <table class="report-table">
+                    <thead><tr><th>Type</th><th>Item</th><th>Location</th><th>Contact</th><th>Status</th><th>Action</th></tr></thead>
+                    <tbody id="lf-body"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- TAB 15: OFFICIAL CIRCULARS -->
+        <div id="tab-circulars" class="tab-panel">
+            <h3 style="margin-bottom:12px;"><i class="fas fa-newspaper"></i> Official Institutional Circulars</h3>
+            <div class="report-table-container">
+                <table class="report-table">
+                    <thead><tr><th>Ref No</th><th>Date</th><th>Department</th><th>Title & Summary</th></tr></thead>
+                    <tbody id="cir-body"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- TAB 16: SPORTS & GYM BOOKING -->
+        <div id="tab-sports" class="tab-panel">
+            <div class="egov-card">
+                <h3 style="margin-bottom:12px;"><i class="fas fa-dumbbell"></i> Book Sports & Gym Slot</h3>
+                <div class="form-grid">
+                    <select id="sp-fac" class="form-input">
+                        <option value="Badminton Court">Badminton Court</option>
+                        <option value="Fitness Gym">Fitness Gym</option>
+                        <option value="Basketball Court">Basketball Court</option>
+                        <option value="Cricket Practice Net">Cricket Practice Net</option>
+                    </select>
+                    <input type="date" id="sp-date" class="form-input">
+                    <select id="sp-slot" class="form-input">
+                        <option value="06:30 AM - 07:30 AM">06:30 AM - 07:30 AM</option>
+                        <option value="04:00 PM - 05:00 PM">04:00 PM - 05:00 PM</option>
+                        <option value="05:00 PM - 06:00 PM">05:00 PM - 06:00 PM</option>
+                    </select>
+                </div>
+                <button onclick="bookSports()" class="action-btn" style="width:auto; padding:10px 24px;">Confirm Slot</button>
+                <span id="sp-msg" style="margin-left:12px; font-size:0.85rem;"></span>
+            </div>
+            <div class="report-table-container">
+                <table class="report-table">
+                    <thead><tr><th>Facility</th><th>Date</th><th>Slot</th><th>Status</th></tr></thead>
+                    <tbody id="sp-body"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- TAB 17: PLACEMENT JOB BOARD -->
+        <div id="tab-jobs" class="tab-panel">
+            <h3 style="margin-bottom:12px;"><i class="fas fa-briefcase"></i> Campus Placement & Internship Drives</h3>
+            <div class="report-table-container" style="margin-bottom:24px;">
+                <table class="report-table">
+                    <thead><tr><th>Company</th><th>Role</th><th>CTC / Stipend</th><th>Eligibility</th><th>Deadline</th><th>Action</th></tr></thead>
+                    <tbody id="jobs-open-body"></tbody>
+                </table>
+            </div>
+            <h3 style="margin-bottom:12px;">My Applications</h3>
+            <div class="report-table-container">
+                <table class="report-table">
+                    <thead><tr><th>Company</th><th>Role</th><th>Status</th><th>Applied At</th></tr></thead>
+                    <tbody id="jobs-app-body"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- PRINTABLE BONAFIDE CERTIFICATE MODAL -->
+    <div id="certModal" style="display:none; position:fixed; inset:0; z-index:9999; background:rgba(0,0,0,0.85); align-items:center; justify-content:center; padding:20px;">
+        <div style="background:#fff; color:#0f172a; max-width:650px; width:100%; border-radius:16px; padding:35px; position:relative; border:4px double #1e3a8a;">
+            <button onclick="document.getElementById('certModal').style.display='none'" style="position:absolute; top:12px; right:16px; background:none; border:none; font-size:24px; cursor:pointer;">&times;</button>
+            <div style="text-align:center; border-bottom:2px solid #1e3a8a; padding-bottom:12px; margin-bottom:20px;">
+                <h2 style="margin:0; color:#1e3a8a;">VEL TECH HIGH TECH</h2>
+                <p style="margin:4px 0 0; font-size:0.85rem; color:#475569;">Dr. Rangarajan Dr. Sakunthala Engineering College (Autonomous), Chennai</p>
+            </div>
+            <h3 id="modal-cert-title" style="text-align:center; text-decoration:underline; margin-bottom:18px;">BONAFIDE CERTIFICATE</h3>
+            <p id="modal-cert-body" style="line-height:1.8; font-size:1rem; margin-bottom:24px;"></p>
+            <div style="display:flex; justify-content:space-between; font-size:0.85rem; color:#475569; margin-bottom:20px;">
+                <span id="modal-cert-code"></span>
+                <span>Authorized Signatory (VELAI E-Gov)</span>
+            </div>
+            <button onclick="window.print()" style="background:#1e3a8a; color:#fff; border:none; padding:10px 22px; border-radius:8px; cursor:pointer;">
+                <i class="fas fa-print"></i> Print / Save PDF
+            </button>
+        </div>
+    </div>
+
+    <script>
+        function getRoll() { return document.getElementById('egov-roll').value.trim(); }
+        function switchTab(name, btn) {
+            document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById('tab-' + name).classList.add('active');
+            btn.classList.add('active');
+        }
+
+        async function loadCerts() {
+            const roll = getRoll();
+            const tbody = document.getElementById('cert-body');
+            if (!roll) return;
+            const res = await fetch(`/api/certificates?roll=${encodeURIComponent(roll)}`);
+            const rows = await res.json();
+            tbody.innerHTML = rows.length ? '' : '<tr><td colspan="5" style="text-align:center; color:#94a3b8;">No certificate requests yet.</td></tr>';
+            rows.forEach(c => {
+                const cls = c.status === 'Approved' ? 'badge-approved' : (c.status === 'Rejected' ? 'badge-rejected' : 'badge-pending');
+                const btn = c.status === 'Approved'
+                    ? `<button onclick='openCertModal(${JSON.stringify(c)})' class="action-btn" style="padding:5px 12px; font-size:0.8rem;"><i class="fas fa-print"></i> View / Print</button>`
+                    : `<span style="color:#94a3b8; font-size:0.8rem;">Awaiting Approval</span>`;
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td>${c.cert_type}</td><td>${c.purpose}</td><td>${c.department}</td><td><span class="badge ${cls}">${c.status}</span></td><td>${btn}</td>`;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function openCertModal(c) {
+            document.getElementById('modal-cert-title').innerText = c.cert_type.toUpperCase();
+            document.getElementById('modal-cert-body').innerText =
+                `This is to certify that ${c.student_name} (Roll No: ${c.roll_number}) is a bonafide student of ${c.department} during the academic year ${c.academic_year}. This certificate is issued for the purpose of ${c.purpose}.`;
+            document.getElementById('modal-cert-code').innerText = `Ref: ${c.issued_code}`;
+            document.getElementById('certModal').style.display = 'flex';
+        }
+
+        async function requestCert() {
+            const roll = getRoll();
+            const msg = document.getElementById('cert-msg');
+            if (!roll) { msg.style.color = '#f87171'; msg.innerText = 'Enter Roll Number first.'; return; }
+            const res = await fetch('/api/certificates', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    roll_number: roll,
+                    cert_type: document.getElementById('cert-type').value,
+                    department: document.getElementById('cert-dept').value.trim(),
+                    academic_year: document.getElementById('cert-year').value.trim(),
+                    purpose: document.getElementById('cert-purpose').value.trim()
+                })
+            });
+            const data = await res.json();
+            msg.style.color = data.success ? '#4ade80' : '#f87171';
+            msg.innerText = data.message;
+            if (data.success) { document.getElementById('cert-purpose').value = ''; await loadCerts(); }
+        }
+
+        async function loadGrievances() {
+            const roll = getRoll();
+            const tbody = document.getElementById('griev-body');
+            if (!roll) return;
+            const res = await fetch(`/api/grievances?roll=${encodeURIComponent(roll)}`);
+            const rows = await res.json();
+            tbody.innerHTML = rows.length ? '' : '<tr><td colspan="5" style="text-align:center; color:#94a3b8;">No grievances or feedback submitted.</td></tr>';
+            rows.forEach(g => {
+                const cls = g.status === 'Resolved' ? 'badge-resolved' : 'badge-open';
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td>${g.category}</td><td>${g.subject}</td><td>${g.description}</td><td><span class="badge ${cls}">${g.status}</span></td><td>${g.admin_reply || '-'}</td>`;
+                tbody.appendChild(tr);
+            });
+        }
+
+        async function submitGrievance() {
+            const roll = getRoll();
+            const msg = document.getElementById('griev-msg');
+            if (!roll) { msg.style.color = '#f87171'; msg.innerText = 'Enter Roll Number first.'; return; }
+            const res = await fetch('/api/grievances', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    roll_number: roll,
+                    category: document.getElementById('griev-cat').value,
+                    subject: document.getElementById('griev-subject').value.trim(),
+                    description: document.getElementById('griev-desc').value.trim()
+                })
+            });
+            const data = await res.json();
+            msg.style.color = data.success ? '#4ade80' : '#f87171';
+            msg.innerText = data.message;
+            if (data.success) {
+                document.getElementById('griev-subject').value = '';
+                document.getElementById('griev-desc').value = '';
+                await loadGrievances();
+            }
+        }
+
+        async function loadMentoring() {
+            const roll = getRoll();
+            const tbody = document.getElementById('mentor-body');
+            if (!roll) return;
+            const res = await fetch(`/api/mentoring?roll=${encodeURIComponent(roll)}`);
+            const rows = await res.json();
+            tbody.innerHTML = rows.length ? '' : '<tr><td colspan="4" style="text-align:center; color:#94a3b8;">No mentoring notes recorded yet.</td></tr>';
+            rows.forEach(m => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td>${m.meeting_date}</td><td>${m.mentor_name}</td><td>${m.notes}</td><td>${m.action_plan || '-'}</td>`;
+                tbody.appendChild(tr);
+            });
+        }
+
+        async function loadFees() {
+            const roll = getRoll();
+            const tbody = document.getElementById('fee-body');
+            if (!roll) return;
+            const res = await fetch(`/api/fees?roll=${encodeURIComponent(roll)}`);
+            const rows = await res.json();
+            tbody.innerHTML = rows.length ? '' : '<tr><td colspan="5" style="text-align:center; color:#94a3b8;">No fee dues recorded for this roll number.</td></tr>';
+            rows.forEach(f => {
+                const cls = f.status === 'Paid' ? 'badge-paid' : 'badge-pending';
+                const action = f.status === 'Paid'
+                    ? `<span style="color:#4ade80;">Receipt: ${f.receipt_no}</span>`
+                    : `<button onclick="payFee(${f.id})" class="action-btn" style="padding:5px 12px; font-size:0.8rem;">Pay Now</button>`;
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td>${f.fee_type}</td><td>₹${f.amount}</td><td>${f.due_date}</td><td><span class="badge ${cls}">${f.status}</span></td><td>${action}</td>`;
+                tbody.appendChild(tr);
+            });
+        }
+
+        async function payFee(id) {
+            await fetch(`/api/fees/${id}/pay`, { method: 'POST' });
+            await loadFees();
+        }
+
+        let cachedExams = [];
+        async function loadExams() {
+            const res = await fetch('/api/exams');
+            cachedExams = await res.json();
+            const tbody = document.getElementById('exam-body');
+            tbody.innerHTML = '';
+            cachedExams.forEach(e => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td><b>${e.course_code}</b></td><td>${e.subject}</td><td>${e.exam_date}</td><td>${e.session_time}</td><td>${e.hall_no}</td>`;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function openHallTicket() {
+            const roll = getRoll() || 'UNREGISTERED';
+            document.getElementById('modal-cert-title').innerText = 'END-SEMESTER HALL TICKET';
+            const lines = cachedExams.map(e => `${e.exam_date} (${e.session_time}) — ${e.course_code}: ${e.subject} [${e.hall_no}]`).join('\n');
+            document.getElementById('modal-cert-body').innerText =
+                `Candidate Roll No: ${roll}\nInstitution: Vel Tech High Tech Engineering College\n\nScheduled Examinations:\n${lines}`;
+            document.getElementById('modal-cert-body').style.whiteSpace = 'pre-line';
+            document.getElementById('modal-cert-code').innerText = `Seat Prefix: ${roll}`;
+            document.getElementById('certModal').style.display = 'flex';
+        }
+
+        async function loadIdeaLab() {
+            const roll = getRoll();
+            const tbody = document.getElementById('lab-body');
+            if (!roll) return;
+            const res = await fetch(`/api/idealab?roll=${encodeURIComponent(roll)}`);
+            const rows = await res.json();
+            tbody.innerHTML = rows.length ? '' : '<tr><td colspan="5" style="text-align:center; color:#94a3b8;">No IDEA Lab bookings yet.</td></tr>';
+            rows.forEach(b => {
+                const cls = b.status === 'Approved' ? 'badge-approved' : (b.status === 'Rejected' ? 'badge-rejected' : 'badge-pending');
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td>${b.equipment}</td><td>${b.project_title}</td><td>${b.booking_date}</td><td>${b.time_slot}</td><td><span class="badge ${cls}">${b.status}</span></td>`;
+                tbody.appendChild(tr);
+            });
+        }
+
+        async function bookIdeaLab() {
+            const roll = getRoll();
+            const msg = document.getElementById('lab-msg');
+            if (!roll) { msg.style.color = '#f87171'; msg.innerText = 'Enter Roll Number first.'; return; }
+            const res = await fetch('/api/idealab', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    roll_number: roll,
+                    equipment: document.getElementById('lab-equip').value,
+                    project_title: document.getElementById('lab-project').value.trim(),
+                    booking_date: document.getElementById('lab-date').value,
+                    time_slot: document.getElementById('lab-slot').value
+                })
+            });
+            const data = await res.json();
+            msg.style.color = data.success ? '#4ade80' : '#f87171';
+            msg.innerText = data.message;
+            if (data.success) { document.getElementById('lab-project').value = ''; await loadIdeaLab(); }
+        }
+
+        async function loadDigitalId() {
+            const roll = getRoll();
+            if (!roll) return;
+            const res = await fetch(`/api/digital_id/${encodeURIComponent(roll)}`);
+            const d = await res.json();
+            if (!d.success) return;
+            document.getElementById('id-name').innerText = d.name;
+            document.getElementById('id-roll').innerText = d.roll;
+            document.getElementById('id-dept').innerText = d.department;
+            document.getElementById('id-year').innerText = d.academic_year;
+            document.getElementById('id-att').innerText = `${d.attendance_pct}%`;
+            document.getElementById('id-cgpa').innerText = d.cgpa.toFixed(2);
+            document.getElementById('id-code').innerText = d.card_code;
+        }
+
+        async function loadLibrary() {
+            const roll = getRoll();
+            const res = await fetch(`/api/library?roll=${encodeURIComponent(roll)}`);
+            const d = await res.json();
+            const bBody = document.getElementById('lib-books-body');
+            bBody.innerHTML = '';
+            d.books.forEach(b => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td><b>${b.title}</b></td><td>${b.author}</td><td>${b.category}</td><td>${b.available_copies}</td>
+                    <td><button onclick="borrowBook(${b.id})" class="action-btn" style="padding:5px 12px; font-size:0.8rem;" ${b.available_copies < 1 ? 'disabled' : ''}>Borrow</button></td>`;
+                bBody.appendChild(tr);
+            });
+            const iBody = document.getElementById('lib-issued-body');
+            iBody.innerHTML = d.issued.length ? '' : '<tr><td colspan="5" style="text-align:center; color:#94a3b8;">No borrowed books.</td></tr>';
+            d.issued.forEach(i => {
+                const btn = i.status === 'Issued'
+                    ? `<button onclick="returnBook(${i.id})" class="action-btn" style="padding:5px 12px; font-size:0.8rem;">Return</button>`
+                    : `<span style="color:#4ade80;">Returned</span>`;
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td>${i.book_title}</td><td>${i.issue_date}</td><td>${i.due_date}</td><td>${i.status}</td><td>${btn}</td>`;
+                iBody.appendChild(tr);
+            });
+        }
+
+        async function borrowBook(bookId) {
+            const roll = getRoll();
+            if (!roll) { alert('Enter Roll Number first.'); return; }
+            const res = await fetch('/api/library', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'issue', roll_number: roll, book_id: bookId })
+            });
+            const d = await res.json();
+            alert(d.message);
+            await loadLibrary();
+        }
+
+        async function returnBook(issueId) {
+            await fetch('/api/library', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'return', issue_id: issueId })
+            });
+            await loadLibrary();
+        }
+
+        async function loadProjects() {
+            const roll = getRoll();
+            if (!roll) return;
+            const res = await fetch(`/api/projects?roll=${encodeURIComponent(roll)}`);
+            const rows = await res.json();
+            const tbody = document.getElementById('proj-body');
+            tbody.innerHTML = rows.length ? '' : '<tr><td colspan="6" style="text-align:center; color:#94a3b8;">No project milestones logged yet.</td></tr>';
+            rows.forEach(p => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td>${p.project_type}</td><td><b>${p.title}</b></td><td>${p.guide_name}</td><td>${p.milestone}</td><td><span class="badge badge-pending">${p.status}</span></td>
+                    <td><button onclick="deleteProject(${p.id})" style="background:none; border:none; color:#f87171; cursor:pointer;"><i class="fas fa-trash"></i></button></td>`;
+                tbody.appendChild(tr);
+            });
+        }
+
+        async function saveProject() {
+            const roll = getRoll();
+            const msg = document.getElementById('proj-msg');
+            if (!roll) { msg.style.color = '#f87171'; msg.innerText = 'Enter Roll Number first.'; return; }
+            const res = await fetch('/api/projects', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    roll_number: roll,
+                    project_type: document.getElementById('proj-type').value,
+                    title: document.getElementById('proj-title').value.trim(),
+                    guide_name: document.getElementById('proj-guide').value.trim(),
+                    milestone: document.getElementById('proj-mile').value.trim()
+                })
+            });
+            const d = await res.json();
+            msg.style.color = d.success ? '#4ade80' : '#f87171';
+            msg.innerText = d.message;
+            if (d.success) { document.getElementById('proj-mile').value = ''; await loadProjects(); }
+        }
+
+        async function deleteProject(id) {
+            await fetch(`/api/projects?id=${id}`, { method: 'DELETE' });
+            await loadProjects();
+        }
+
+        async function loadPasses() {
+            const roll = getRoll();
+            if (!roll) return;
+            const res = await fetch(`/api/campus_passes?roll=${encodeURIComponent(roll)}`);
+            const rows = await res.json();
+            const tbody = document.getElementById('pass-body');
+            tbody.innerHTML = rows.length ? '' : '<tr><td colspan="4" style="text-align:center; color:#94a3b8;">No passes or scholarships yet.</td></tr>';
+            rows.forEach(p => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td>${p.pass_type}</td><td>${p.details}</td><td><b>${p.pass_code}</b></td><td><span class="badge badge-approved">${p.status}</span></td>`;
+                tbody.appendChild(tr);
+            });
+        }
+
+        async function applyPass() {
+            const roll = getRoll();
+            const msg = document.getElementById('pass-msg');
+            if (!roll) { msg.style.color = '#f87171'; msg.innerText = 'Enter Roll Number first.'; return; }
+            const res = await fetch('/api/campus_passes', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    roll_number: roll,
+                    pass_type: document.getElementById('pass-type').value,
+                    details: document.getElementById('pass-details').value.trim()
+                })
+            });
+            const d = await res.json();
+            msg.style.color = d.success ? '#4ade80' : '#f87171';
+            msg.innerText = d.message;
+            if (d.success) { document.getElementById('pass-details').value = ''; await loadPasses(); }
+        }
+
+        async function loadAlumni() {
+            const roll = getRoll();
+            const res = await fetch(`/api/alumni?roll=${encodeURIComponent(roll)}`);
+            const d = await res.json();
+            const dBody = document.getElementById('alumni-dir-body');
+            dBody.innerHTML = '';
+            d.directory.forEach(a => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td><b>${a.name}</b></td><td>${a.batch}</td><td>${a.company}</td><td>${a.role}</td><td>${a.domain}</td>
+                    <td><button onclick="requestAlumni('${a.name}', '${a.company}')" class="action-btn" style="padding:5px 12px; font-size:0.8rem;">Request</button></td>`;
+                dBody.appendChild(tr);
+            });
+            const rBody = document.getElementById('alumni-req-body');
+            rBody.innerHTML = d.requests.length ? '' : '<tr><td colspan="4" style="text-align:center; color:#94a3b8;">No requests sent yet.</td></tr>';
+            d.requests.forEach(r => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td>${r.alumni_name}</td><td>${r.company}</td><td>${r.topic}</td><td><span class="badge badge-pending">${r.status}</span></td>`;
+                rBody.appendChild(tr);
+            });
+        }
+
+        async function requestAlumni(name, company) {
+            const roll = getRoll();
+            if (!roll) { alert('Enter Roll Number first.'); return; }
+            const topic = prompt(`Enter mentorship / referral topic for ${name}:`, 'Resume review & interview prep');
+            if (!topic) return;
+            await fetch('/api/alumni', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ roll_number: roll, alumni_name: name, company, topic })
+            });
+            await loadAlumni();
+        }
+
+        async function loadHostel() {
+            const roll = getRoll();
+            const res = await fetch(`/api/hostel?roll=${encodeURIComponent(roll)}`);
+            const d = await res.json();
+            const mBody = document.getElementById('mess-menu-body');
+            mBody.innerHTML = '';
+            d.menu.forEach(m => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td><b>${m.day}</b></td><td>${m.breakfast}</td><td>${m.lunch}</td><td>${m.dinner}</td>`;
+                mBody.appendChild(tr);
+            });
+            const rBody = document.getElementById('hostel-req-body');
+            rBody.innerHTML = d.requests.length ? '' : '<tr><td colspan="4" style="text-align:center; color:#94a3b8;">No hostel requests yet.</td></tr>';
+            d.requests.forEach(r => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td>${r.block_room}</td><td>${r.issue_type}</td><td>${r.details}</td><td><span class="badge badge-pending">${r.status}</span></td>`;
+                rBody.appendChild(tr);
+            });
+        }
+
+        async function submitHostel() {
+            const roll = getRoll();
+            const msg = document.getElementById('h-msg');
+            if (!roll) { msg.style.color = '#f87171'; msg.innerText = 'Enter Roll Number first.'; return; }
+            const res = await fetch('/api/hostel', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    roll_number: roll,
+                    block_room: document.getElementById('h-room').value.trim(),
+                    issue_type: document.getElementById('h-type').value,
+                    details: document.getElementById('h-details').value.trim()
+                })
+            });
+            const d = await res.json();
+            msg.style.color = d.success ? '#4ade80' : '#f87171';
+            msg.innerText = d.message;
+            if (d.success) { document.getElementById('h-details').value = ''; await loadHostel(); }
+        }
+
+        async function loadClubs() {
+            const roll = getRoll();
+            const res = await fetch(`/api/clubs?roll=${encodeURIComponent(roll)}`);
+            const d = await res.json();
+            const lBody = document.getElementById('clubs-list-body');
+            lBody.innerHTML = '';
+            d.clubs.forEach(c => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td><b>${c.name}</b></td><td>${c.coordinator}</td><td>${c.schedule}</td>
+                    <td><button onclick="joinClub('${c.name}')" class="action-btn" style="padding:5px 12px; font-size:0.8rem;">Join</button></td>`;
+                lBody.appendChild(tr);
+            });
+            const jBody = document.getElementById('clubs-joined-body');
+            jBody.innerHTML = d.joined.length ? '' : '<tr><td colspan="4" style="text-align:center; color:#94a3b8;">Not joined any clubs yet.</td></tr>';
+            d.joined.forEach(j => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td><b>${j.club_name}</b></td><td>${j.role}</td><td>${j.joined_at}</td>
+                    <td><button onclick="leaveClub(${j.id})" style="background:none; border:none; color:#f87171; cursor:pointer;"><i class="fas fa-trash"></i></button></td>`;
+                jBody.appendChild(tr);
+            });
+        }
+
+        async function joinClub(name) {
+            const roll = getRoll();
+            if (!roll) { alert('Enter Roll Number first.'); return; }
+            const res = await fetch('/api/clubs', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ roll_number: roll, club_name: name })
+            });
+            const d = await res.json();
+            if (!d.success) alert(d.message);
+            await loadClubs();
+        }
+
+        async function leaveClub(id) {
+            await fetch(`/api/clubs?id=${id}`, { method: 'DELETE' });
+            await loadClubs();
+        }
+
+        async function loadLostFound() {
+            const res = await fetch('/api/lost_found');
+            const rows = await res.json();
+            const tbody = document.getElementById('lf-body');
+            tbody.innerHTML = rows.length ? '' : '<tr><td colspan="6" style="text-align:center; color:#94a3b8;">No items reported yet.</td></tr>';
+            rows.forEach(i => {
+                const btn = i.status === 'Open' ? `<button onclick="claimItem(${i.id})" class="action-btn" style="padding:4px 10px; font-size:0.8rem;">Mark Claimed</button>` : '<span style="color:#4ade80;">Claimed</span>';
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td>${i.item_type}</td><td><b>${i.item_name}</b></td><td>${i.location}</td><td>${i.contact || '-'}</td><td>${i.status}</td><td>${btn}</td>`;
+                tbody.appendChild(tr);
+            });
+        }
+
+        async function postLostFound() {
+            const roll = getRoll() || 'Guest';
+            const msg = document.getElementById('lf-msg');
+            const res = await fetch('/api/lost_found', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    roll_number: roll,
+                    item_type: document.getElementById('lf-type').value,
+                    item_name: document.getElementById('lf-name').value.trim(),
+                    location: document.getElementById('lf-loc').value.trim(),
+                    contact: document.getElementById('lf-contact').value.trim()
+                })
+            });
+            const d = await res.json();
+            msg.style.color = d.success ? '#4ade80' : '#f87171';
+            msg.innerText = d.message;
+            if (d.success) { document.getElementById('lf-name').value = ''; await loadLostFound(); }
+        }
+
+        async function claimItem(id) {
+            await fetch('/api/lost_found', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'claim', id }) });
+            await loadLostFound();
+        }
+
+        async function loadCirculars() {
+            const res = await fetch('/api/circulars');
+            const rows = await res.json();
+            const tbody = document.getElementById('cir-body');
+            tbody.innerHTML = '';
+            rows.forEach(c => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td><b>${c.ref}</b></td><td>${c.date}</td><td>${c.dept}</td><td><b>${c.title}</b><div style="font-size:0.82rem; color:#94a3b8;">${c.summary}</div></td>`;
+                tbody.appendChild(tr);
+            });
+        }
+
+        async function loadSports() {
+            const roll = getRoll();
+            if (!roll) return;
+            const res = await fetch(`/api/sports?roll=${encodeURIComponent(roll)}`);
+            const rows = await res.json();
+            const tbody = document.getElementById('sp-body');
+            tbody.innerHTML = rows.length ? '' : '<tr><td colspan="4" style="text-align:center; color:#94a3b8;">No sports slots booked.</td></tr>';
+            rows.forEach(s => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td><b>${s.facility}</b></td><td>${s.booking_date}</td><td>${s.time_slot}</td><td><span class="badge badge-approved">${s.status}</span></td>`;
+                tbody.appendChild(tr);
+            });
+        }
+
+        async function bookSports() {
+            const roll = getRoll();
+            const msg = document.getElementById('sp-msg');
+            if (!roll) { msg.style.color = '#f87171'; msg.innerText = 'Enter Roll Number first.'; return; }
+            const res = await fetch('/api/sports', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    roll_number: roll,
+                    facility: document.getElementById('sp-fac').value,
+                    booking_date: document.getElementById('sp-date').value,
+                    time_slot: document.getElementById('sp-slot').value
+                })
+            });
+            const d = await res.json();
+            msg.style.color = d.success ? '#4ade80' : '#f87171';
+            msg.innerText = d.message;
+            if (d.success) await loadSports();
+        }
+
+        async function loadJobs() {
+            const roll = getRoll();
+            const res = await fetch(`/api/jobs?roll=${encodeURIComponent(roll)}`);
+            const d = await res.json();
+            const oBody = document.getElementById('jobs-open-body');
+            oBody.innerHTML = '';
+            d.openings.forEach(j => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td><b>${j.company}</b></td><td>${j.role}</td><td>${j.ctc}</td><td>${j.eligibility}</td><td>${j.deadline}</td>
+                    <td><button onclick="applyJob('${j.company}', '${j.role}')" class="action-btn" style="padding:5px 12px; font-size:0.8rem;">Apply</button></td>`;
+                oBody.appendChild(tr);
+            });
+            const aBody = document.getElementById('jobs-app-body');
+            aBody.innerHTML = d.applied.length ? '' : '<tr><td colspan="4" style="text-align:center; color:#94a3b8;">No job applications yet.</td></tr>';
+            d.applied.forEach(a => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td><b>${a.company}</b></td><td>${a.role_title}</td><td><span class="badge badge-approved">${a.status}</span></td><td>${a.applied_at}</td>`;
+                aBody.appendChild(tr);
+            });
+        }
+
+        async function applyJob(company, role_title) {
+            const roll = getRoll();
+            if (!roll) { alert('Enter Roll Number first.'); return; }
+            const res = await fetch('/api/jobs', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ roll_number: roll, company, role_title })
+            });
+            const d = await res.json();
+            alert(d.message);
+            await loadJobs();
+        }
+
+        async function loadEgovData() {
+            const roll = getRoll();
+            if (roll) {
+                localStorage.setItem('veltech_roll', roll);
+                document.getElementById('egov-roll-status').innerText = `Loaded for Roll: ${roll}`;
+            }
+            await Promise.all([loadCerts(), loadGrievances(), loadMentoring(), loadFees(), loadExams(), loadIdeaLab(), loadDigitalId(), loadLibrary(), loadProjects(), loadPasses(), loadAlumni(), loadHostel(), loadClubs(), loadLostFound(), loadCirculars(), loadSports(), loadJobs()]);
+        }
+
+        window.onload = async () => {
+            const params = new URLSearchParams(window.location.search);
+            const tab = params.get('tab');
+            const titles = {
+                certs: ['Bonafide & Digital Certificates', 'Request and download verified institutional certificates.'],
+                grievances: ['Grievance Redressal & Feedback', 'Submit concerns or feedback and track admin replies.'],
+                mentoring: ['Student Mentoring Log', 'View faculty counseling notes and action plans.'],
+                fees: ['Fees & Dues Portal', 'Check pending fee dues and download receipts.'],
+                exams: ['Exam Cell & Hall Ticket', 'View exam schedules, hall numbers, and print Hall Ticket.'],
+                idealab: ['AICTE IDEA Lab Booking', 'Book lab equipment and prototyping slots.'],
+                idcard: ['VELAI Digital ID Card', 'Official digital student identity & verification pass.'],
+                library: ['Digital Library & Book Tracker', 'Browse library catalog, borrow books & track due dates.'],
+                projects: ['Final Year Project & Internship Tracker', 'Log project milestones, guides & internship progress.'],
+                passes: ['Scholarship, Hostel & Bus Pass Portal', 'Apply for scholarships and generate campus passes.'],
+                alumni: ['Alumni Mentorship Directory', 'Connect with placed alumni for referrals & career guidance.'],
+                hostel: ['Hostel & Mess Portal', 'View weekly mess menu and submit room/mess requests.'],
+                clubs: ['Student Clubs & Activities', 'Join AI, Coding, NSS & IEEE campus clubs.'],
+                lostfound: ['Campus Lost & Found', 'Report lost or found items across campus.'],
+                circulars: ['Official Circulars', 'Read official college circulars and announcements.'],
+                sports: ['Sports & Gym Slot Booking', 'Reserve Badminton, Gym, Basketball & Cricket slots.'],
+                jobs: ['Placement & Internship Job Board', 'Browse active campus drives and apply in one click.']
+            };
+            if (tab && titles[tab]) {
+                document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+                document.getElementById('tab-' + tab).classList.add('active');
+                document.querySelector('.tab-bar').style.display = 'none';
+                document.getElementById('egov-page-title').innerText = titles[tab][0];
+                document.getElementById('egov-page-subtitle').innerText = titles[tab][1];
+                document.getElementById('egov-nav-pill').innerHTML = `<i class="fas fa-check-circle"></i> ${titles[tab][0]}`;
+            }
+
+            const saved = localStorage.getItem('veltech_roll');
+            if (saved) {
+                document.getElementById('egov-roll').value = saved;
+                await loadEgovData();
+            } else {
+                await loadExams();
+            }
+        };
+    </script>
+    <script src="/static/js/theme.js"></script>
+</body>
+
+</html>

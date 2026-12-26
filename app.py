@@ -58,6 +58,15 @@ def login_required(f):
         return f(*args, **kwargs)
     return decorated_function
 
+
+def faculty_or_admin_required(f):
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        if not session.get("logged_in") and not session.get("faculty_logged_in"):
+            return jsonify({"success": False, "message": "Faculty or Admin login required."}), 401
+        return f(*args, **kwargs)
+    return decorated_function
+
 # ================== AUTH ROUTES ==================
 @app.route("/login")
 def login_page():
@@ -65,29 +74,95 @@ def login_page():
 
 @app.route("/api/login", methods=["POST"])
 def api_login():
-    data = request.json
-    username = data.get("username")
-    password = data.get("password")
-    
+    data = request.json or {}
+    role = (data.get("role") or "admin").strip().lower()
+    username = (data.get("username") or "").strip()
+    password = data.get("password") or ""
+
+    if role == "student":
+        conn = sqlite3.connect("database.db")
+        c = conn.cursor()
+        c.execute("SELECT name, roll_number FROM students WHERE roll_number = ?", (username,))
+        student = c.fetchone()
+        conn.close()
+        if not student:
+            return jsonify({"success": False, "message": "Student Roll Number not found. Please register first."})
+        session["student_roll"] = student[1]
+        session["student_name"] = student[0]
+        return jsonify({"success": True, "redirect": "/dashboard", "roll": student[1]})
+
     conn = sqlite3.connect("database.db")
     c = conn.cursor()
     c.execute("SELECT password_hash FROM admins WHERE username = ?", (username.lower(),))
     user_record = c.fetchone()
     conn.close()
-    
+
     if not user_record:
         return jsonify({"success": False, "message": "Admin user not found."})
-    
+
     if check_password_hash(user_record[0], password):
+        if role == "faculty":
+            session.pop("logged_in", None)
+            session.pop("admin_user", None)
+            session["faculty_logged_in"] = True
+            session["faculty_id"] = username.lower()
+            return jsonify({"success": True, "redirect": "/faculty_dashboard", "faculty_id": username.lower()})
+        session.pop("faculty_logged_in", None)
+        session.pop("faculty_id", None)
         session["logged_in"] = True
-        return jsonify({"success": True})
-    
+        session["admin_user"] = username.lower()
+        return jsonify({"success": True, "redirect": "/report"})
+
     return jsonify({"success": False, "message": "Incorrect password. Please try again."})
+
+
+@app.route("/api/register_account", methods=["POST"])
+def api_register_account():
+    data = request.json or {}
+    role = (data.get("role") or "student").strip().lower()
+    name = (data.get("name") or "").strip()
+    username = (data.get("username") or "").strip()
+    password = data.get("password") or ""
+
+    conn = sqlite3.connect("database.db")
+    c = conn.cursor()
+    if role == "student":
+        if not name or not username:
+            conn.close()
+            return jsonify({"success": False, "message": "Student name and roll number are required."})
+        try:
+            # Create student record with a blank 150x150 placeholder until biometric face is captured
+            placeholder = pickle.dumps(np.zeros((150, 150), dtype=np.uint8))
+            c.execute(
+                "INSERT INTO students (name, roll_number, face_encoding, registered_at) VALUES (?, ?, ?, ?)",
+                (name, username, placeholder, datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+            )
+            conn.commit()
+            conn.close()
+            return jsonify({"success": True, "message": f"Student {name} ({username}) registered! You can now sign in."})
+        except sqlite3.IntegrityError:
+            conn.close()
+            return jsonify({"success": False, "message": "Roll number already registered. Please sign in."})
+    else:
+        if not username or not password:
+            conn.close()
+            return jsonify({"success": False, "message": "Username and password are required."})
+        try:
+            c.execute(
+                "INSERT INTO admins (username, password_hash) VALUES (?, ?)",
+                (username.lower(), generate_password_hash(password)),
+            )
+            conn.commit()
+            conn.close()
+            return jsonify({"success": True, "message": f"Account '{username.lower()}' created! You can now sign in."})
+        except sqlite3.IntegrityError:
+            conn.close()
+            return jsonify({"success": False, "message": "Username already exists."})
 
 @app.route("/logout")
 def logout():
-    session.pop("logged_in", None)
-    return redirect(url_for("home"))
+    session.clear()
+    return redirect(url_for("login_page"))
 
 
 # ================== FACE RECOGNITION CONFIG ==================
@@ -184,6 +259,10 @@ def init_db():
         c.execute("ALTER TABLE notices ADD COLUMN category TEXT DEFAULT 'General'")
     except sqlite3.OperationalError:
         pass
+    try:
+        c.execute("ALTER TABLE notices ADD COLUMN posted_by TEXT DEFAULT 'admin'")
+    except sqlite3.OperationalError:
+        pass
 
     # Materials table
     c.execute("""
@@ -215,6 +294,434 @@ def init_db():
             color TEXT DEFAULT 'primary'
         )
     """)
+
+    # Academic Tasks (Assignments & Exams)
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS academic_tasks (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT NOT NULL,
+            subject TEXT NOT NULL,
+            task_type TEXT DEFAULT 'Assignment',
+            due_date TEXT NOT NULL,
+            description TEXT,
+            created_at TEXT,
+            posted_by TEXT DEFAULT 'admin'
+        )
+    """)
+    try:
+        c.execute("ALTER TABLE academic_tasks ADD COLUMN posted_by TEXT DEFAULT 'admin'")
+    except sqlite3.OperationalError:
+        pass
+
+    # Student Task Submissions
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS task_submissions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            task_id INTEGER NOT NULL,
+            roll_number TEXT NOT NULL,
+            status TEXT DEFAULT 'Submitted',
+            submitted_at TEXT,
+            UNIQUE(task_id, roll_number)
+        )
+    """)
+
+    # Internal Marks & Saved GPA/CGPA Records
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS academic_marks (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            roll_number TEXT NOT NULL,
+            semester TEXT NOT NULL,
+            subject TEXT NOT NULL,
+            internal_score REAL DEFAULT 0,
+            max_score REAL DEFAULT 50,
+            grade TEXT NOT NULL,
+            credits REAL DEFAULT 3,
+            updated_at TEXT
+        )
+    """)
+
+    # Leave & On-Duty (OD) Requests
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS leave_requests (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            roll_number TEXT NOT NULL,
+            student_name TEXT NOT NULL,
+            request_type TEXT DEFAULT 'Leave',
+            from_date TEXT NOT NULL,
+            to_date TEXT NOT NULL,
+            reason TEXT NOT NULL,
+            status TEXT DEFAULT 'Pending',
+            created_at TEXT
+        )
+    """)
+
+    # Seed sample academic tasks if empty
+    c.execute("SELECT COUNT(*) FROM academic_tasks")
+    if c.fetchone()[0] == 0:
+        now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        sample_tasks = [
+            ("Unit 3 Mini Project Report", "Python Programming", "Assignment", "2026-12-30", "Submit PDF report with source code.", now_str),
+            ("Trees & Graphs Lab Record", "Data Structures", "Assignment", "2027-01-04", "Complete all 5 lab exercises.", now_str),
+            ("Internal Assessment - II", "Machine Learning", "Exam", "2027-01-08", "Covers Units 3 and 4 (Regression & SVM).", now_str),
+            ("Cloud Architecture Case Study", "Cloud Computing", "Assignment", "2027-01-12", "AWS vs GCP deployment comparison.", now_str),
+        ]
+        c.executemany(
+            "INSERT INTO academic_tasks (title, subject, task_type, due_date, description, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+            sample_tasks,
+        )
+
+    # Bonafide & Certificate Requests
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS certificates (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            roll_number TEXT NOT NULL,
+            student_name TEXT NOT NULL,
+            cert_type TEXT NOT NULL,
+            purpose TEXT NOT NULL,
+            department TEXT DEFAULT 'B.E. CSE',
+            academic_year TEXT DEFAULT '2026-2027',
+            status TEXT DEFAULT 'Pending',
+            issued_code TEXT,
+            created_at TEXT
+        )
+    """)
+
+    # Grievance Redressal & Student Feedback
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS grievances (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            roll_number TEXT NOT NULL,
+            category TEXT NOT NULL,
+            subject TEXT NOT NULL,
+            description TEXT NOT NULL,
+            status TEXT DEFAULT 'Open',
+            admin_reply TEXT DEFAULT '',
+            created_at TEXT
+        )
+    """)
+
+    # Student Mentoring & Counseling Logs
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS mentoring_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            roll_number TEXT NOT NULL,
+            mentor_name TEXT NOT NULL,
+            meeting_date TEXT NOT NULL,
+            notes TEXT NOT NULL,
+            action_plan TEXT DEFAULT '',
+            created_at TEXT
+        )
+    """)
+
+    # Fee & Dues Status Tracker
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS fee_records (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            roll_number TEXT NOT NULL,
+            fee_type TEXT NOT NULL,
+            amount REAL NOT NULL,
+            due_date TEXT NOT NULL,
+            status TEXT DEFAULT 'Pending',
+            receipt_no TEXT DEFAULT '',
+            updated_at TEXT
+        )
+    """)
+
+    # Exam Cell & Hall Ticket Schedule
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS exam_schedules (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            course_code TEXT NOT NULL,
+            subject TEXT NOT NULL,
+            exam_date TEXT NOT NULL,
+            session_time TEXT NOT NULL,
+            hall_no TEXT NOT NULL,
+            seat_prefix TEXT DEFAULT 'VHT'
+        )
+    """)
+    c.execute("SELECT COUNT(*) FROM exam_schedules")
+    if c.fetchone()[0] == 0:
+        c.executemany(
+            "INSERT INTO exam_schedules (course_code, subject, exam_date, session_time, hall_no, seat_prefix) VALUES (?, ?, ?, ?, ?, ?)",
+            [
+                ("CS3501", "Compiler Design", "2027-01-18", "10:00 AM - 01:00 PM", "Block A - Hall 102", "A102"),
+                ("CS3591", "Computer Networks", "2027-01-20", "10:00 AM - 01:00 PM", "Block A - Hall 105", "A105"),
+                ("AD3501", "Deep Learning", "2027-01-22", "02:00 PM - 05:00 PM", "Block B - Hall 204", "B204"),
+            ],
+        )
+
+    # AICTE IDEA Lab Equipment & Slot Bookings
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS idealab_bookings (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            roll_number TEXT NOT NULL,
+            equipment TEXT NOT NULL,
+            project_title TEXT NOT NULL,
+            booking_date TEXT NOT NULL,
+            time_slot TEXT NOT NULL,
+            status TEXT DEFAULT 'Pending',
+            created_at TEXT
+        )
+    """)
+
+    # Course / Elective Enrollments
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS course_enrollments (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            roll_number TEXT NOT NULL,
+            course_code TEXT NOT NULL,
+            course_name TEXT NOT NULL,
+            course_type TEXT DEFAULT 'Elective',
+            credits REAL DEFAULT 3,
+            enrolled_at TEXT,
+            UNIQUE(roll_number, course_code)
+        )
+    """)
+
+    # Extended Student Profile Details
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS student_profiles (
+            roll_number TEXT PRIMARY KEY,
+            email TEXT DEFAULT '',
+            phone TEXT DEFAULT '',
+            department TEXT DEFAULT 'B.E. Computer Science & Engineering',
+            batch TEXT DEFAULT '2023 - 2027',
+            semester TEXT DEFAULT 'Sem 5',
+            section TEXT DEFAULT 'A',
+            mentor_name TEXT DEFAULT 'Dr. K. Priya',
+            dob TEXT DEFAULT '',
+            address TEXT DEFAULT '',
+            updated_at TEXT
+        )
+    """)
+
+    # My Curriculum (CBCS Syllabus Matrix)
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS curriculum_courses (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            semester INTEGER NOT NULL,
+            course_code TEXT NOT NULL,
+            course_title TEXT NOT NULL,
+            category TEXT NOT NULL,
+            ltp TEXT DEFAULT '3-0-0',
+            credits REAL NOT NULL,
+            syllabus_summary TEXT DEFAULT ''
+        )
+    """)
+    c.execute("SELECT COUNT(*) FROM curriculum_courses")
+    if c.fetchone()[0] == 0:
+        c.executemany(
+            "INSERT INTO curriculum_courses (semester, course_code, course_title, category, ltp, credits, syllabus_summary) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            [
+                (1, "HS3151", "Professional English - I", "HS", "3-0-0", 3, "Listening, speaking, technical reading & formal writing."),
+                (1, "MA3151", "Matrices and Calculus", "BS", "3-1-0", 4, "Eigenvalues, differential calculus, multivariable integration."),
+                (1, "GE3151", "Problem Solving and Python Programming", "ES", "3-0-0", 3, "Algorithms, control flow, functions, lists, files & modules."),
+                (2, "CS3251", "Programming in C", "PC", "3-0-0", 3, "Pointers, structures, dynamic memory, file handling."),
+                (2, "BE3251", "Basic Electrical and Electronics Engineering", "ES", "3-0-0", 3, "DC/AC circuits, transformers, semiconductor devices."),
+                (3, "CS3351", "Digital Principles and Computer Organization", "PC", "3-0-2", 4, "Combinational/sequential logic, CPU pipelining, memory."),
+                (3, "CS3301", "Data Structures", "PC", "3-0-0", 3, "Linked lists, stacks, queues, trees, graphs, hashing."),
+                (4, "CS3452", "Theory of Computation", "PC", "3-0-0", 3, "Finite automata, context-free grammars, Turing machines."),
+                (4, "CS3491", "Artificial Intelligence and Machine Learning", "PC", "3-0-2", 4, "Search, Bayes nets, supervised/unsupervised learning."),
+                (5, "CS3501", "Compiler Design", "PC", "3-0-2", 4, "Lexical analysis, parsing, syntax-directed translation, code gen."),
+                (5, "CS3591", "Computer Networks", "PC", "3-0-2", 4, "OSI/TCP-IP, routing, congestion control, application protocols."),
+                (5, "AD3501", "Deep Learning & Generative AI", "PE", "3-0-0", 3, "CNNs, RNNs, Transformers, attention & diffusion models."),
+                (6, "CCS336", "Cloud Services Management", "PE", "3-0-0", 3, "Cloud architecture, IaaS/PaaS/SaaS, containers, billing."),
+                (6, "OIT351", "Full Stack Web Development", "OE", "3-0-0", 3, "REST APIs, frontend frameworks, SQL/NoSQL, deployment."),
+                (7, "GE3791", "Human Values and Ethics", "HS", "2-0-0", 2, "Engineering ethics, civic responsibility, sustainable tech."),
+                (8, "CS3811", "Project Work / Internship", "EEC", "0-0-20", 10, "Capstone industry/research project & viva-voce."),
+            ],
+        )
+
+    # Practice Quiz Attempts
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS quiz_attempts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            roll_number TEXT NOT NULL,
+            subject TEXT NOT NULL,
+            score INTEGER NOT NULL,
+            total INTEGER NOT NULL,
+            attempted_at TEXT
+        )
+    """)
+
+    # Academic Calendar & Semester Planner
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS academic_calendar (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            event_date TEXT NOT NULL,
+            title TEXT NOT NULL,
+            category TEXT NOT NULL,
+            description TEXT DEFAULT ''
+        )
+    """)
+    c.execute("SELECT COUNT(*) FROM academic_calendar")
+    if c.fetchone()[0] == 0:
+        c.executemany(
+            "INSERT INTO academic_calendar (event_date, title, category, description) VALUES (?, ?, ?, ?)",
+            [
+                ("2026-12-28", "Semester Reopening & Course Registration", "Academic", "CBCS elective enrollment window opens."),
+                ("2027-01-08", "Internal Assessment - I", "Exam", "Covers Units 1 & 2 across all theory courses."),
+                ("2027-01-14", "Pongal Holidays", "Holiday", "College closed for Pongal festival."),
+                ("2027-01-26", "Republic Day", "Holiday", "National Holiday."),
+                ("2027-02-12", "Mini Project Review - I", "Project", "Abstract & architecture review with mentors."),
+                ("2027-03-02", "Model Practical Examinations", "Exam", "Lab assessment prior to University Exams."),
+            ],
+        )
+
+    # Digital Library Books & Issues
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS library_books (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            isbn TEXT NOT NULL,
+            title TEXT NOT NULL,
+            author TEXT NOT NULL,
+            category TEXT NOT NULL,
+            available_copies INTEGER DEFAULT 5
+        )
+    """)
+    c.execute("SELECT COUNT(*) FROM library_books")
+    if c.fetchone()[0] == 0:
+        c.executemany(
+            "INSERT INTO library_books (isbn, title, author, category, available_copies) VALUES (?, ?, ?, ?, ?)",
+            [
+                ("978-0132350884", "Clean Code", "Robert C. Martin", "Software Engineering", 4),
+                ("978-0262033848", "Introduction to Algorithms", "Cormen, Leiserson, Rivest", "Algorithms", 6),
+                ("978-1492032649", "Hands-On Machine Learning", "Aurelien Geron", "AI & ML", 3),
+                ("978-0133594140", "Computer Networking", "Kurose & Ross", "Networks", 5),
+                ("978-1449373320", "Designing Data-Intensive Applications", "Martin Kleppmann", "Systems", 2),
+            ],
+        )
+
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS book_issues (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            book_id INTEGER NOT NULL,
+            roll_number TEXT NOT NULL,
+            book_title TEXT NOT NULL,
+            issue_date TEXT NOT NULL,
+            due_date TEXT NOT NULL,
+            status TEXT DEFAULT 'Issued'
+        )
+    """)
+
+    # Final Year Project & Internship Tracker
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS student_projects (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            roll_number TEXT NOT NULL,
+            project_type TEXT DEFAULT 'Capstone Project',
+            title TEXT NOT NULL,
+            guide_name TEXT NOT NULL,
+            milestone TEXT NOT NULL,
+            status TEXT DEFAULT 'In Progress',
+            updated_at TEXT
+        )
+    """)
+
+    # Scholarship & Hostel / Bus Pass Portal
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS campus_passes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            roll_number TEXT NOT NULL,
+            pass_type TEXT NOT NULL,
+            details TEXT NOT NULL,
+            status TEXT DEFAULT 'Approved',
+            pass_code TEXT NOT NULL,
+            created_at TEXT
+        )
+    """)
+
+    # Alumni Mentorship & Referral Requests
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS alumni_requests (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            roll_number TEXT NOT NULL,
+            alumni_name TEXT NOT NULL,
+            company TEXT NOT NULL,
+            topic TEXT NOT NULL,
+            status TEXT DEFAULT 'Requested',
+            created_at TEXT
+        )
+    """)
+
+    # Hostel & Mess Maintenance Requests
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS hostel_requests (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            roll_number TEXT NOT NULL,
+            block_room TEXT NOT NULL,
+            issue_type TEXT NOT NULL,
+            details TEXT NOT NULL,
+            status TEXT DEFAULT 'Submitted',
+            created_at TEXT
+        )
+    """)
+
+    # Student Club & Extracurricular Memberships
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS club_memberships (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            roll_number TEXT NOT NULL,
+            club_name TEXT NOT NULL,
+            role TEXT DEFAULT 'Member',
+            joined_at TEXT,
+            UNIQUE(roll_number, club_name)
+        )
+    """)
+
+    # Lost & Found Portal
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS lost_found_items (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            roll_number TEXT NOT NULL,
+            item_type TEXT NOT NULL,
+            item_name TEXT NOT NULL,
+            location TEXT NOT NULL,
+            contact TEXT DEFAULT '',
+            status TEXT DEFAULT 'Open',
+            created_at TEXT
+        )
+    """)
+
+    # Sports & Gym Slot Bookings
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS sports_bookings (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            roll_number TEXT NOT NULL,
+            facility TEXT NOT NULL,
+            booking_date TEXT NOT NULL,
+            time_slot TEXT NOT NULL,
+            status TEXT DEFAULT 'Confirmed',
+            created_at TEXT
+        )
+    """)
+
+    # Revaluation & Arrear Exam Applications
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS revaluation_requests (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            roll_number TEXT NOT NULL,
+            course_code TEXT NOT NULL,
+            req_type TEXT NOT NULL,
+            semester TEXT NOT NULL,
+            status TEXT DEFAULT 'Submitted',
+            created_at TEXT
+        )
+    """)
+
+    # Campus Placement & Internship Applications
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS job_applications (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            roll_number TEXT NOT NULL,
+            company TEXT NOT NULL,
+            role_title TEXT NOT NULL,
+            status TEXT DEFAULT 'Applied',
+            applied_at TEXT,
+            UNIQUE(roll_number, company, role_title)
+        )
+    """)
+
     # Insert default active admin user if one doesn't exist
     c.execute("SELECT id FROM admins WHERE username = ?", ("admin",))
     if not c.fetchone():
@@ -229,24 +736,26 @@ def init_db():
 def get_notices():
     conn = sqlite3.connect("database.db")
     c = conn.cursor()
-    c.execute("SELECT content, posted_at, category FROM notices ORDER BY id DESC LIMIT 5")
+    c.execute("SELECT content, posted_at, category, COALESCE(posted_by, 'admin') FROM notices ORDER BY id DESC LIMIT 10")
     rows = c.fetchall()
     conn.close()
-    return jsonify([{"content": r[0], "date": r[1], "category": r[2]} for r in rows])
+    return jsonify([{"content": r[0], "date": r[1], "category": r[2], "posted_by": r[3]} for r in rows])
 
 @app.route("/post_notice", methods=["POST"])
-@login_required
+@faculty_or_admin_required
 def post_notice():
     content = request.json.get("content")
     category = request.json.get("category", "General")
     if not content:
         return jsonify({"success": False})
+    posted_by = session.get("faculty_id") if session.get("faculty_logged_in") else session.get("admin_user", "admin")
     conn = sqlite3.connect("database.db")
     c = conn.cursor()
-    c.execute("INSERT INTO notices (content, posted_at, category) VALUES (?, ?, ?)", 
-              (content, datetime.now().strftime("%Y-%m-%d %H:%M"), category))
+    c.execute("INSERT INTO notices (content, posted_at, category, posted_by) VALUES (?, ?, ?, ?)",
+              (content, datetime.now().strftime("%Y-%m-%d %H:%M"), category, posted_by))
     conn.commit()
     conn.close()
+    return jsonify({"success": True, "posted_by": posted_by})
     return jsonify({"success": True})
 
 
@@ -417,7 +926,7 @@ def analyze_resume():
 
 
 # ================== CHATBOT DATA ==================
-SUGGESTIONS = ["About College", "Courses", "Placements", "Admissions", "Hostel", "Attendance Rules"]
+SUGGESTIONS = ["Timetable", "Exam Schedule", "Bonafide", "IDEA Lab", "Placements", "Hostel"]
 
 RESPONSES = {
     # Greetings
@@ -501,11 +1010,51 @@ def chatbot_logic(user_message):
     if emotion != "Neutral 😐":
         return f"🧠 Detected Emotion: {emotion}"
 
+    if any(k in user_message for k in ["timetable", "schedule", "current class", "period"]):
+        now_hm = datetime.now().strftime("%H:%M")
+        active = next((f"{s} ({w['start']}-{w['end']})" for s, w in TIMETABLE.items() if w["start"] <= now_hm <= w["end"]), None)
+        if active:
+            return f"🕒 Active Class Now: {active}. View full schedule at /academics?tab=timetable."
+        return "🕒 No class is currently in session. View full daily schedule at /academics?tab=timetable."
+
+    if any(k in user_message for k in ["bonafide", "certificate", "tc"]):
+        return "📜 You can request Bonafide, Fee Structure, or Course Completion certificates at /egov?tab=certs."
+
+    if any(k in user_message for k in ["idea lab", "3d printer", "laser", "prototype"]):
+        return "🤖 Book AICTE IDEA Lab equipment (3D Printer, Laser Cutter, AI Workstation) at /egov?tab=idealab."
+
+    if any(k in user_message for k in ["hall ticket", "exam schedule", "seating"]):
+        return "🪪 View your End-Semester Exam Schedule and download your printable Hall Ticket at /egov?tab=exams."
+
+    if any(k in user_message for k in ["leave", "on-duty", "od request"]):
+        return "📅 Apply for Leave or On-Duty (OD) and track approvals at /academics?tab=leave."
+
+    if any(k in user_message for k in ["fee", "dues", "receipt", "payment"]):
+        return "💳 Check your pending tuition/exam dues and download receipts at /egov?tab=fees."
+
+    if any(k in user_message for k in ["id card", "digital id"]):
+        return "🪪 View and print your VELAI Digital Student ID Card at /egov?tab=idcard."
+
     return RESPONSES["default"]
 
 @app.route("/get_suggestions")
 def get_suggestions():
     return jsonify(SUGGESTIONS)
+
+
+@app.route("/api/notice/<int:notice_id>", methods=["DELETE"])
+@faculty_or_admin_required
+def delete_notice(notice_id):
+    conn = sqlite3.connect("database.db")
+    c = conn.cursor()
+    if session.get("logged_in"):
+        c.execute("DELETE FROM notices WHERE id = ?", (notice_id,))
+    else:
+        fid = session.get("faculty_id")
+        c.execute("DELETE FROM notices WHERE id = ? AND posted_by = ?", (notice_id, fid))
+    conn.commit()
+    conn.close()
+    return jsonify({"success": True})
 
 
 # ================== TEXT CHAT ==================
@@ -619,6 +1168,23 @@ def voice_chat():
 
 
 # ================== ATTENDANCE API ==================
+def decode_base64_image(data_url):
+    """Decode a data URL into an OpenCV BGR image and its base64 payload, or (None, None)."""
+    if not data_url or "," not in data_url:
+        return None, None
+    _, encoded_b64 = data_url.split(",", 1)
+    if not encoded_b64:
+        return None, None
+    image_bytes = base64.b64decode(encoded_b64)
+    if not image_bytes:
+        return None, None
+    nparr = np.frombuffer(image_bytes, np.uint8)
+    img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+    if img is None:
+        return None, None
+    return img, encoded_b64
+
+
 @app.route("/register_student", methods=["POST"])
 def register_student():
     try:
@@ -631,10 +1197,9 @@ def register_student():
             return jsonify({"success": False, "message": "Missing name, roll number, or image."})
 
         # Decode base64 image
-        header, encoded = image_data.split(",", 1)
-        image_bytes = base64.b64decode(encoded)
-        nparr = np.frombuffer(image_bytes, np.uint8)
-        img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+        img, _ = decode_base64_image(image_data)
+        if img is None:
+            return jsonify({"success": False, "message": "Invalid or empty camera frame. Please wait for the camera and try again."})
 
         if USE_FACE_RECOGNITION:
             rgb_img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
@@ -705,10 +1270,9 @@ def mark_attendance():
             return jsonify({"success": False, "message": "No image data received."})
 
         # Decode base64 image
-        header, encoded_base64 = encoded.split(",", 1)
-        image_bytes = base64.b64decode(encoded_base64)
-        nparr = np.frombuffer(image_bytes, np.uint8)
-        img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+        img, encoded_base64 = decode_base64_image(encoded)
+        if img is None:
+            return jsonify({"success": False, "message": "Invalid or empty camera frame. Please wait for the camera and try again."})
 
         conn = sqlite3.connect("database.db")
         c = conn.cursor()
@@ -789,10 +1353,9 @@ def face_login():
         if not encoded:
             return jsonify({"success": False, "message": "No image data."})
 
-        header, encoded_base64 = encoded.split(",", 1)
-        image_bytes = base64.b64decode(encoded_base64)
-        nparr = np.frombuffer(image_bytes, np.uint8)
-        img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+        img, encoded_base64 = decode_base64_image(encoded)
+        if img is None:
+            return jsonify({"success": False, "message": "Invalid or empty camera frame. Please ensure your camera is active and try again."})
 
         conn = sqlite3.connect("database.db")
         c = conn.cursor()
@@ -825,7 +1388,7 @@ def face_login():
                 max_val = -1
                 for student in known_students:
                     stored_face = pickle.loads(student[3])
-                    if not isinstance(stored_face, np.ndarray): continue
+                    if not isinstance(stored_face, np.ndarray) or stored_face.shape != (150, 150): continue
                     res = cv2.matchTemplate(current_face, stored_face, cv2.TM_CCOEFF_NORMED)
                     _, val, _, _ = cv2.minMaxLoc(res)
                     if val > max_val:
@@ -978,7 +1541,1482 @@ def student_profile(roll):
     })
 
 
+# ================== ACADEMIC FEATURES ==================
+GRADE_POINTS = {"O": 10, "A+": 9, "A": 8, "B+": 7, "B": 6, "C": 5, "U": 0}
+
+SUBJECT_META = {
+    "Overall Attendance": {"faculty": "Class Advisor", "room": "Main Hall"},
+    "Python Programming": {"faculty": "Dr. K. Priya", "room": "CS-201"},
+    "Data Structures": {"faculty": "Prof. R. Karthik", "room": "CS-202"},
+    "Machine Learning": {"faculty": "Dr. S. Anitha", "room": "AI-Lab 1"},
+    "Cloud Computing": {"faculty": "Prof. M. Vignesh", "room": "CS-304"},
+    "Ethics & Values": {"faculty": "Dr. L. Meenakshi", "room": "LH-105"},
+    "Mathematics IV": {"faculty": "Prof. V. Suresh", "room": "LH-108"},
+}
+
+
+@app.route("/academics")
+def academics():
+    return render_template("academics.html")
+
+
+@app.route("/api/timetable")
+def get_timetable():
+    now_hm = datetime.now().strftime("%H:%M")
+    schedule = []
+    for subject, window in TIMETABLE.items():
+        start, end = window["start"], window["end"]
+        if start <= now_hm <= end:
+            status = "active"
+        elif now_hm < start:
+            status = "upcoming"
+        else:
+            status = "completed"
+        meta = SUBJECT_META.get(subject, {"faculty": "Faculty", "room": "TBD"})
+        schedule.append({
+            "subject": subject,
+            "start": start,
+            "end": end,
+            "faculty": meta["faculty"],
+            "room": meta["room"],
+            "status": status,
+        })
+    return jsonify({"current_time": now_hm, "schedule": schedule})
+
+
+@app.route("/api/tasks", methods=["GET", "POST"])
+def handle_tasks():
+    conn = sqlite3.connect("database.db")
+    c = conn.cursor()
+    if request.method == "POST":
+        if not session.get("logged_in") and not session.get("faculty_logged_in"):
+            conn.close()
+            return jsonify({"success": False, "message": "Faculty or Admin login required."}), 401
+        data = request.json or {}
+        title = (data.get("title") or "").strip()
+        subject = (data.get("subject") or "").strip()
+        task_type = (data.get("task_type") or "Assignment").strip()
+        due_date = (data.get("due_date") or "").strip()
+        description = (data.get("description") or "").strip()
+        if not title or not subject or not due_date:
+            conn.close()
+            return jsonify({"success": False, "message": "Title, subject, and due date are required."})
+        posted_by = session.get("faculty_id") if session.get("faculty_logged_in") else session.get("admin_user", "admin")
+        c.execute(
+            "INSERT INTO academic_tasks (title, subject, task_type, due_date, description, created_at, posted_by) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (title, subject, task_type, due_date, description, datetime.now().strftime("%Y-%m-%d %H:%M:%S"), posted_by),
+        )
+        conn.commit()
+        conn.close()
+        return jsonify({"success": True, "message": f"{task_type} added."})
+
+    c.execute("SELECT id, title, subject, task_type, due_date, description, created_at FROM academic_tasks ORDER BY due_date ASC")
+    rows = c.fetchall()
+    conn.close()
+    return jsonify([
+        {
+            "id": r[0],
+            "title": r[1],
+            "subject": r[2],
+            "task_type": r[3],
+            "due_date": r[4],
+            "description": r[5] or "",
+            "created_at": r[6],
+        }
+        for r in rows
+    ])
+
+
+@app.route("/api/tasks/<int:task_id>", methods=["DELETE"])
+@faculty_or_admin_required
+def delete_task(task_id):
+    conn = sqlite3.connect("database.db")
+    c = conn.cursor()
+    c.execute("DELETE FROM task_submissions WHERE task_id = ?", (task_id,))
+    if session.get("logged_in"):
+        c.execute("DELETE FROM academic_tasks WHERE id = ?", (task_id,))
+    else:
+        fid = session.get("faculty_id")
+        c.execute("DELETE FROM academic_tasks WHERE id = ? AND posted_by = ?", (task_id, fid))
+    conn.commit()
+    conn.close()
+    return jsonify({"success": True})
+
+
+@app.route("/api/task_submissions/<roll>")
+def get_task_submissions(roll):
+    conn = sqlite3.connect("database.db")
+    c = conn.cursor()
+    c.execute("SELECT task_id, status, submitted_at FROM task_submissions WHERE roll_number = ?", (roll,))
+    rows = c.fetchall()
+    conn.close()
+    return jsonify({str(r[0]): {"status": r[1], "submitted_at": r[2]} for r in rows})
+
+
+@app.route("/api/task_submissions", methods=["POST"])
+def submit_task():
+    data = request.json or {}
+    task_id = data.get("task_id")
+    roll = (data.get("roll_number") or "").strip()
+    status = (data.get("status") or "Submitted").strip()
+    if not task_id or not roll:
+        return jsonify({"success": False, "message": "Task ID and roll number are required."})
+    conn = sqlite3.connect("database.db")
+    c = conn.cursor()
+    c.execute(
+        """
+        INSERT INTO task_submissions (task_id, roll_number, status, submitted_at)
+        VALUES (?, ?, ?, ?)
+        ON CONFLICT(task_id, roll_number) DO UPDATE SET status=excluded.status, submitted_at=excluded.submitted_at
+        """,
+        (task_id, roll, status, datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+    )
+    conn.commit()
+    conn.close()
+    return jsonify({"success": True, "status": status})
+
+
+@app.route("/api/marks/<roll>")
+def get_marks(roll):
+    conn = sqlite3.connect("database.db")
+    c = conn.cursor()
+    c.execute(
+        "SELECT id, semester, subject, internal_score, max_score, grade, credits, updated_at FROM academic_marks WHERE roll_number = ? ORDER BY semester ASC, id ASC",
+        (roll,),
+    )
+    rows = c.fetchall()
+    conn.close()
+
+    total_points = 0.0
+    total_credits = 0.0
+    marks = []
+    for r in rows:
+        grade = r[5]
+        credits = float(r[6] or 0)
+        gp = GRADE_POINTS.get(grade, 0)
+        total_points += gp * credits
+        total_credits += credits
+        marks.append({
+            "id": r[0],
+            "semester": r[1],
+            "subject": r[2],
+            "internal_score": r[3],
+            "max_score": r[4],
+            "grade": grade,
+            "credits": credits,
+            "updated_at": r[7],
+        })
+
+    cgpa = round(total_points / total_credits, 2) if total_credits > 0 else 0.0
+    return jsonify({"roll_number": roll, "cgpa": cgpa, "total_credits": total_credits, "marks": marks})
+
+
+@app.route("/api/marks", methods=["POST"])
+def save_mark():
+    data = request.json or {}
+    roll = (data.get("roll_number") or "").strip()
+    semester = (data.get("semester") or "Sem 1").strip()
+    subject = (data.get("subject") or "").strip()
+    grade = (data.get("grade") or "A").strip()
+    try:
+        internal_score = float(data.get("internal_score", 0))
+        max_score = float(data.get("max_score", 50))
+        credits = float(data.get("credits", 3))
+    except (TypeError, ValueError):
+        return jsonify({"success": False, "message": "Invalid numeric score or credits."})
+
+    if not roll or not subject:
+        return jsonify({"success": False, "message": "Roll number and subject are required."})
+
+    conn = sqlite3.connect("database.db")
+    c = conn.cursor()
+    c.execute(
+        "INSERT INTO academic_marks (roll_number, semester, subject, internal_score, max_score, grade, credits, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        (roll, semester, subject, internal_score, max_score, grade, credits, datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+    )
+    conn.commit()
+    conn.close()
+    return jsonify({"success": True, "message": "Academic record saved."})
+
+
+@app.route("/api/marks/<int:mark_id>", methods=["DELETE"])
+def delete_mark(mark_id):
+    conn = sqlite3.connect("database.db")
+    c = conn.cursor()
+    c.execute("DELETE FROM academic_marks WHERE id = ?", (mark_id,))
+    conn.commit()
+    conn.close()
+    return jsonify({"success": True})
+
+
+@app.route("/api/leave_requests", methods=["GET", "POST"])
+def handle_leave_requests():
+    conn = sqlite3.connect("database.db")
+    c = conn.cursor()
+    if request.method == "POST":
+        data = request.json or {}
+        roll = (data.get("roll_number") or "").strip()
+        student_name = (data.get("student_name") or "").strip()
+        req_type = (data.get("request_type") or "Leave").strip()
+        from_date = (data.get("from_date") or "").strip()
+        to_date = (data.get("to_date") or "").strip()
+        reason = (data.get("reason") or "").strip()
+        if not roll or not from_date or not to_date or not reason:
+            conn.close()
+            return jsonify({"success": False, "message": "Roll number, dates, and reason are required."})
+        if not student_name:
+            c.execute("SELECT name FROM students WHERE roll_number = ?", (roll,))
+            row = c.fetchone()
+            student_name = row[0] if row else roll
+        c.execute(
+            "INSERT INTO leave_requests (roll_number, student_name, request_type, from_date, to_date, reason, status, created_at) VALUES (?, ?, ?, ?, ?, ?, 'Pending', ?)",
+            (roll, student_name, req_type, from_date, to_date, reason, datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+        )
+        conn.commit()
+        conn.close()
+        return jsonify({"success": True, "message": f"{req_type} request submitted for approval."})
+
+    roll_filter = (request.args.get("roll") or "").strip()
+    if roll_filter:
+        c.execute(
+            "SELECT id, roll_number, student_name, request_type, from_date, to_date, reason, status, created_at FROM leave_requests WHERE roll_number = ? ORDER BY id DESC",
+            (roll_filter,),
+        )
+    else:
+        c.execute(
+            "SELECT id, roll_number, student_name, request_type, from_date, to_date, reason, status, created_at FROM leave_requests ORDER BY id DESC"
+        )
+    rows = c.fetchall()
+    conn.close()
+    return jsonify([
+        {
+            "id": r[0],
+            "roll_number": r[1],
+            "student_name": r[2],
+            "request_type": r[3],
+            "from_date": r[4],
+            "to_date": r[5],
+            "reason": r[6],
+            "status": r[7],
+            "created_at": r[8],
+        }
+        for r in rows
+    ])
+
+
+@app.route("/api/leave_requests/<int:req_id>/status", methods=["POST"])
+@login_required
+def update_leave_status(req_id):
+    data = request.json or {}
+    status = (data.get("status") or "").strip()
+    if status not in ("Approved", "Rejected", "Pending"):
+        return jsonify({"success": False, "message": "Invalid status."})
+    conn = sqlite3.connect("database.db")
+    c = conn.cursor()
+    c.execute("UPDATE leave_requests SET status = ? WHERE id = ?", (status, req_id))
+    conn.commit()
+    conn.close()
+    return jsonify({"success": True, "status": status})
+
+
+# ================== VELAI E-GOVERNANCE SERVICES ==================
+import uuid as _uuid
+
+
+@app.route("/egov")
+def egov_portal():
+    return render_template("egov.html")
+
+
+@app.route("/bonafide")
+def bonafide_page():
+    return render_template("bonafide.html")
+
+
+@app.route("/api/certificates", methods=["GET", "POST"])
+def handle_certificates():
+    conn = sqlite3.connect("database.db")
+    c = conn.cursor()
+    if request.method == "POST":
+        data = request.json or {}
+        roll = (data.get("roll_number") or "").strip()
+        cert_type = (data.get("cert_type") or "Bonafide Certificate").strip()
+        purpose = (data.get("purpose") or "").strip()
+        department = (data.get("department") or "B.E. CSE").strip()
+        academic_year = (data.get("academic_year") or "2026-2027").strip()
+        if not roll or not purpose:
+            conn.close()
+            return jsonify({"success": False, "message": "Roll number and purpose are required."})
+        c.execute("SELECT name FROM students WHERE roll_number = ?", (roll,))
+        row = c.fetchone()
+        student_name = row[0] if row else (data.get("student_name") or roll).strip()
+        c.execute(
+            "INSERT INTO certificates (roll_number, student_name, cert_type, purpose, department, academic_year, status, created_at) VALUES (?, ?, ?, ?, ?, ?, 'Pending', ?)",
+            (roll, student_name, cert_type, purpose, department, academic_year, datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+        )
+        conn.commit()
+        conn.close()
+        return jsonify({"success": True, "message": f"{cert_type} request submitted."})
+
+    roll_filter = (request.args.get("roll") or "").strip()
+    if roll_filter:
+        c.execute(
+            "SELECT id, roll_number, student_name, cert_type, purpose, department, academic_year, status, issued_code, created_at FROM certificates WHERE roll_number = ? ORDER BY id DESC",
+            (roll_filter,),
+        )
+    else:
+        c.execute(
+            "SELECT id, roll_number, student_name, cert_type, purpose, department, academic_year, status, issued_code, created_at FROM certificates ORDER BY id DESC"
+        )
+    rows = c.fetchall()
+    conn.close()
+    return jsonify([
+        {
+            "id": r[0], "roll_number": r[1], "student_name": r[2], "cert_type": r[3],
+            "purpose": r[4], "department": r[5], "academic_year": r[6], "status": r[7],
+            "issued_code": r[8] or "", "created_at": r[9],
+        }
+        for r in rows
+    ])
+
+
+@app.route("/api/certificates/<int:cert_id>/status", methods=["POST"])
+@login_required
+def update_certificate_status(cert_id):
+    data = request.json or {}
+    status = (data.get("status") or "").strip()
+    if status not in ("Approved", "Rejected", "Pending"):
+        return jsonify({"success": False, "message": "Invalid status."})
+    issued_code = f"VHT-{datetime.now().strftime('%Y')}-{str(_uuid.uuid4())[:6].upper()}" if status == "Approved" else ""
+    conn = sqlite3.connect("database.db")
+    c = conn.cursor()
+    c.execute("UPDATE certificates SET status = ?, issued_code = ? WHERE id = ?", (status, issued_code, cert_id))
+    conn.commit()
+    conn.close()
+    return jsonify({"success": True, "status": status, "issued_code": issued_code})
+
+
+@app.route("/api/grievances", methods=["GET", "POST"])
+def handle_grievances():
+    conn = sqlite3.connect("database.db")
+    c = conn.cursor()
+    if request.method == "POST":
+        data = request.json or {}
+        roll = (data.get("roll_number") or "").strip()
+        category = (data.get("category") or "Academic").strip()
+        subject = (data.get("subject") or "").strip()
+        description = (data.get("description") or "").strip()
+        if not roll or not subject or not description:
+            conn.close()
+            return jsonify({"success": False, "message": "Roll number, subject, and description are required."})
+        c.execute(
+            "INSERT INTO grievances (roll_number, category, subject, description, status, created_at) VALUES (?, ?, ?, ?, 'Open', ?)",
+            (roll, category, subject, description, datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+        )
+        conn.commit()
+        conn.close()
+        return jsonify({"success": True, "message": "Grievance/Feedback submitted."})
+
+    roll_filter = (request.args.get("roll") or "").strip()
+    if roll_filter:
+        c.execute(
+            "SELECT id, roll_number, category, subject, description, status, admin_reply, created_at FROM grievances WHERE roll_number = ? ORDER BY id DESC",
+            (roll_filter,),
+        )
+    else:
+        c.execute(
+            "SELECT id, roll_number, category, subject, description, status, admin_reply, created_at FROM grievances ORDER BY id DESC"
+        )
+    rows = c.fetchall()
+    conn.close()
+    return jsonify([
+        {
+            "id": r[0], "roll_number": r[1], "category": r[2], "subject": r[3],
+            "description": r[4], "status": r[5], "admin_reply": r[6] or "", "created_at": r[7],
+        }
+        for r in rows
+    ])
+
+
+@app.route("/api/grievances/<int:g_id>/resolve", methods=["POST"])
+@login_required
+def resolve_grievance(g_id):
+    data = request.json or {}
+    status = (data.get("status") or "Resolved").strip()
+    admin_reply = (data.get("admin_reply") or "").strip()
+    conn = sqlite3.connect("database.db")
+    c = conn.cursor()
+    c.execute("UPDATE grievances SET status = ?, admin_reply = ? WHERE id = ?", (status, admin_reply, g_id))
+    conn.commit()
+    conn.close()
+    return jsonify({"success": True, "status": status})
+
+
+@app.route("/api/mentoring", methods=["GET", "POST"])
+def handle_mentoring():
+    conn = sqlite3.connect("database.db")
+    c = conn.cursor()
+    if request.method == "POST":
+        if not session.get("logged_in") and not session.get("faculty_logged_in"):
+            conn.close()
+            return jsonify({"success": False, "message": "Admin/Faculty login required."}), 401
+        data = request.json or {}
+        roll = (data.get("roll_number") or "").strip()
+        default_mentor = session.get("faculty_id") if session.get("faculty_logged_in") else "Dr. K. Priya"
+        mentor_name = (data.get("mentor_name") or default_mentor).strip()
+        meeting_date = (data.get("meeting_date") or datetime.now().strftime("%Y-%m-%d")).strip()
+        notes = (data.get("notes") or "").strip()
+        action_plan = (data.get("action_plan") or "").strip()
+        if not roll or not notes:
+            conn.close()
+            return jsonify({"success": False, "message": "Roll number and mentoring notes are required."})
+        c.execute(
+            "INSERT INTO mentoring_logs (roll_number, mentor_name, meeting_date, notes, action_plan, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (roll, mentor_name, meeting_date, notes, action_plan, datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+        )
+        conn.commit()
+        conn.close()
+        return jsonify({"success": True, "message": "Mentoring log recorded."})
+
+    roll_filter = (request.args.get("roll") or "").strip()
+    if roll_filter:
+        c.execute(
+            "SELECT id, roll_number, mentor_name, meeting_date, notes, action_plan, created_at FROM mentoring_logs WHERE roll_number = ? ORDER BY meeting_date DESC, id DESC",
+            (roll_filter,),
+        )
+    else:
+        c.execute(
+            "SELECT id, roll_number, mentor_name, meeting_date, notes, action_plan, created_at FROM mentoring_logs ORDER BY meeting_date DESC, id DESC"
+        )
+    rows = c.fetchall()
+    conn.close()
+    return jsonify([
+        {
+            "id": r[0], "roll_number": r[1], "mentor_name": r[2], "meeting_date": r[3],
+            "notes": r[4], "action_plan": r[5] or "", "created_at": r[6],
+        }
+        for r in rows
+    ])
+
+
+@app.route("/api/fees", methods=["GET", "POST"])
+def handle_fees():
+    conn = sqlite3.connect("database.db")
+    c = conn.cursor()
+    if request.method == "POST":
+        if not session.get("logged_in"):
+            conn.close()
+            return jsonify({"success": False, "message": "Admin login required."}), 401
+        data = request.json or {}
+        roll = (data.get("roll_number") or "").strip()
+        fee_type = (data.get("fee_type") or "Tuition Fee").strip()
+        due_date = (data.get("due_date") or "").strip()
+        status = (data.get("status") or "Pending").strip()
+        try:
+            amount = float(data.get("amount", 0))
+        except (TypeError, ValueError):
+            conn.close()
+            return jsonify({"success": False, "message": "Invalid fee amount."})
+        if not roll or not due_date:
+            conn.close()
+            return jsonify({"success": False, "message": "Roll number and due date are required."})
+        receipt_no = f"RCPT-{str(_uuid.uuid4())[:6].upper()}" if status == "Paid" else ""
+        c.execute(
+            "INSERT INTO fee_records (roll_number, fee_type, amount, due_date, status, receipt_no, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (roll, fee_type, amount, due_date, status, receipt_no, datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+        )
+        conn.commit()
+        conn.close()
+        return jsonify({"success": True, "message": "Fee record added."})
+
+    roll_filter = (request.args.get("roll") or "").strip()
+    if roll_filter:
+        c.execute(
+            "SELECT id, roll_number, fee_type, amount, due_date, status, receipt_no, updated_at FROM fee_records WHERE roll_number = ? ORDER BY id DESC",
+            (roll_filter,),
+        )
+    else:
+        c.execute(
+            "SELECT id, roll_number, fee_type, amount, due_date, status, receipt_no, updated_at FROM fee_records ORDER BY id DESC"
+        )
+    rows = c.fetchall()
+    conn.close()
+    return jsonify([
+        {
+            "id": r[0], "roll_number": r[1], "fee_type": r[2], "amount": r[3],
+            "due_date": r[4], "status": r[5], "receipt_no": r[6] or "", "updated_at": r[7],
+        }
+        for r in rows
+    ])
+
+
+@app.route("/api/fees/<int:fee_id>/pay", methods=["POST"])
+def mark_fee_paid(fee_id):
+    receipt_no = f"RCPT-{str(_uuid.uuid4())[:6].upper()}"
+    conn = sqlite3.connect("database.db")
+    c = conn.cursor()
+    c.execute(
+        "UPDATE fee_records SET status = 'Paid', receipt_no = ?, updated_at = ? WHERE id = ?",
+        (receipt_no, datetime.now().strftime("%Y-%m-%d %H:%M:%S"), fee_id),
+    )
+    conn.commit()
+    conn.close()
+    return jsonify({"success": True, "status": "Paid", "receipt_no": receipt_no})
+
+
+@app.route("/api/exams", methods=["GET", "POST"])
+def handle_exams():
+    conn = sqlite3.connect("database.db")
+    c = conn.cursor()
+    if request.method == "POST":
+        if not session.get("logged_in"):
+            conn.close()
+            return jsonify({"success": False, "message": "Admin login required."}), 401
+        data = request.json or {}
+        course_code = (data.get("course_code") or "").strip()
+        subject = (data.get("subject") or "").strip()
+        exam_date = (data.get("exam_date") or "").strip()
+        session_time = (data.get("session_time") or "10:00 AM - 01:00 PM").strip()
+        hall_no = (data.get("hall_no") or "Block A - Hall 101").strip()
+        if not course_code or not subject or not exam_date:
+            conn.close()
+            return jsonify({"success": False, "message": "Course code, subject, and exam date are required."})
+        c.execute(
+            "INSERT INTO exam_schedules (course_code, subject, exam_date, session_time, hall_no, seat_prefix) VALUES (?, ?, ?, ?, ?, ?)",
+            (course_code, subject, exam_date, session_time, hall_no, hall_no.split()[-1]),
+        )
+        conn.commit()
+        conn.close()
+        return jsonify({"success": True, "message": "Exam schedule published."})
+
+    c.execute("SELECT id, course_code, subject, exam_date, session_time, hall_no, seat_prefix FROM exam_schedules ORDER BY exam_date ASC")
+    rows = c.fetchall()
+    conn.close()
+    return jsonify([
+        {
+            "id": r[0], "course_code": r[1], "subject": r[2], "exam_date": r[3],
+            "session_time": r[4], "hall_no": r[5], "seat_prefix": r[6],
+        }
+        for r in rows
+    ])
+
+
+@app.route("/api/idealab", methods=["GET", "POST"])
+def handle_idealab():
+    conn = sqlite3.connect("database.db")
+    c = conn.cursor()
+    if request.method == "POST":
+        data = request.json or {}
+        roll = (data.get("roll_number") or "").strip()
+        equipment = (data.get("equipment") or "").strip()
+        project_title = (data.get("project_title") or "").strip()
+        booking_date = (data.get("booking_date") or "").strip()
+        time_slot = (data.get("time_slot") or "10:00 AM - 12:00 PM").strip()
+        if not roll or not equipment or not project_title or not booking_date:
+            conn.close()
+            return jsonify({"success": False, "message": "All IDEA Lab booking fields are required."})
+        c.execute(
+            "INSERT INTO idealab_bookings (roll_number, equipment, project_title, booking_date, time_slot, status, created_at) VALUES (?, ?, ?, ?, ?, 'Pending', ?)",
+            (roll, equipment, project_title, booking_date, time_slot, datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+        )
+        conn.commit()
+        conn.close()
+        return jsonify({"success": True, "message": "IDEA Lab slot requested."})
+
+    roll_filter = (request.args.get("roll") or "").strip()
+    if roll_filter:
+        c.execute(
+            "SELECT id, roll_number, equipment, project_title, booking_date, time_slot, status, created_at FROM idealab_bookings WHERE roll_number = ? ORDER BY id DESC",
+            (roll_filter,),
+        )
+    else:
+        c.execute(
+            "SELECT id, roll_number, equipment, project_title, booking_date, time_slot, status, created_at FROM idealab_bookings ORDER BY id DESC"
+        )
+    rows = c.fetchall()
+    conn.close()
+    return jsonify([
+        {
+            "id": r[0], "roll_number": r[1], "equipment": r[2], "project_title": r[3],
+            "booking_date": r[4], "time_slot": r[5], "status": r[6], "created_at": r[7],
+        }
+        for r in rows
+    ])
+
+
+@app.route("/api/idealab/<int:booking_id>/status", methods=["POST"])
+@login_required
+def update_idealab_status(booking_id):
+    data = request.json or {}
+    status = (data.get("status") or "").strip()
+    if status not in ("Approved", "Rejected", "Pending"):
+        return jsonify({"success": False, "message": "Invalid status."})
+    conn = sqlite3.connect("database.db")
+    c = conn.cursor()
+    c.execute("UPDATE idealab_bookings SET status = ? WHERE id = ?", (status, booking_id))
+    conn.commit()
+    conn.close()
+    return jsonify({"success": True, "status": status})
+
+
+@app.route("/dashboard")
+def velai_dashboard():
+    return render_template("dashboard.html")
+
+
+@app.route("/api/dashboard_summary")
+def dashboard_summary():
+    roll = (request.args.get("roll") or session.get("student_roll") or "").strip()
+    conn = sqlite3.connect("database.db")
+    c = conn.cursor()
+
+    c.execute("SELECT COUNT(*) FROM academic_tasks")
+    total_tasks = c.fetchone()[0]
+
+    c.execute("SELECT content, category, posted_at FROM notices ORDER BY id DESC LIMIT 4")
+    notices = [{"content": r[0], "category": r[1], "posted_at": r[2]} for r in c.fetchall()]
+
+    student_name = "Guest Student"
+    attendance_pct = 0.0
+    cgpa = 0.0
+    pending_certs = 0
+    pending_leaves = 0
+    pending_fees = 0
+
+    if roll:
+        c.execute("SELECT id, name FROM students WHERE roll_number = ?", (roll,))
+        st = c.fetchone()
+        if st:
+            sid, student_name = st
+            c.execute("SELECT COUNT(DISTINCT date) FROM attendance")
+            total_days = c.fetchone()[0] or 1
+            c.execute("SELECT COUNT(*) FROM attendance WHERE student_id = ?", (sid,))
+            present_days = c.fetchone()[0]
+            attendance_pct = round((present_days / total_days) * 100, 1)
+
+        c.execute("SELECT grade, credits FROM academic_marks WHERE roll_number = ?", (roll,))
+        marks = c.fetchall()
+        tp = sum(GRADE_POINTS.get(m[0], 0) * float(m[1] or 0) for m in marks)
+        tc = sum(float(m[1] or 0) for m in marks)
+        cgpa = round(tp / tc, 2) if tc > 0 else 0.0
+
+        c.execute("SELECT COUNT(*) FROM certificates WHERE roll_number = ? AND status = 'Pending'", (roll,))
+        pending_certs = c.fetchone()[0]
+        c.execute("SELECT COUNT(*) FROM leave_requests WHERE roll_number = ? AND status = 'Pending'", (roll,))
+        pending_leaves = c.fetchone()[0]
+        c.execute("SELECT COUNT(*) FROM fee_records WHERE roll_number = ? AND status = 'Pending'", (roll,))
+        pending_fees = c.fetchone()[0]
+
+    conn.close()
+
+    now_hm = datetime.now().strftime("%H:%M")
+    active_class = "No active class right now"
+    for subj, win in TIMETABLE.items():
+        if win["start"] <= now_hm <= win["end"]:
+            active_class = f"{subj} ({win['start']} - {win['end']})"
+            break
+
+    return jsonify({
+        "roll": roll,
+        "student_name": student_name,
+        "attendance_pct": attendance_pct,
+        "cgpa": cgpa,
+        "total_tasks": total_tasks,
+        "pending_requests": pending_certs + pending_leaves,
+        "pending_fees": pending_fees,
+        "active_class": active_class,
+        "notices": notices,
+    })
+
+
+# ================== VELAI COURSES & DIGITAL ID ==================
+AVAILABLE_COURSES = [
+    {"code": "CS3501", "name": "Compiler Design", "type": "Core", "credits": 3},
+    {"code": "CS3591", "name": "Computer Networks", "type": "Core", "credits": 4},
+    {"code": "AD3501", "name": "Deep Learning & Generative AI", "type": "Professional Elective", "credits": 3},
+    {"code": "CCS336", "name": "Cloud Services Management", "type": "Professional Elective", "credits": 3},
+    {"code": "OIT351", "name": "Full Stack Web Development", "type": "Open Elective", "credits": 3},
+    {"code": "OAI352", "name": "Prompt Engineering & LLM Ops", "type": "Open Elective", "credits": 3},
+]
+
+
+@app.route("/api/courses")
+def get_courses():
+    return jsonify(AVAILABLE_COURSES)
+
+
+@app.route("/api/enrollments", methods=["GET", "POST", "DELETE"])
+def handle_enrollments():
+    conn = sqlite3.connect("database.db")
+    c = conn.cursor()
+    if request.method == "POST":
+        data = request.json or {}
+        roll = (data.get("roll_number") or "").strip()
+        code = (data.get("course_code") or "").strip()
+        course = next((x for x in AVAILABLE_COURSES if x["code"] == code), None)
+        if not roll or not course:
+            conn.close()
+            return jsonify({"success": False, "message": "Valid roll number and course code required."})
+        try:
+            c.execute(
+                "INSERT INTO course_enrollments (roll_number, course_code, course_name, course_type, credits, enrolled_at) VALUES (?, ?, ?, ?, ?, ?)",
+                (roll, course["code"], course["name"], course["type"], course["credits"], datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+            )
+            conn.commit()
+            conn.close()
+            return jsonify({"success": True, "message": f"Enrolled in {course['code']} - {course['name']}."})
+        except sqlite3.IntegrityError:
+            conn.close()
+            return jsonify({"success": False, "message": "Already enrolled in this course."})
+
+    if request.method == "DELETE":
+        enroll_id = request.args.get("id")
+        c.execute("DELETE FROM course_enrollments WHERE id = ?", (enroll_id,))
+        conn.commit()
+        conn.close()
+        return jsonify({"success": True})
+
+    roll = (request.args.get("roll") or "").strip()
+    c.execute(
+        "SELECT id, course_code, course_name, course_type, credits, enrolled_at FROM course_enrollments WHERE roll_number = ? ORDER BY id DESC",
+        (roll,),
+    )
+    rows = c.fetchall()
+    conn.close()
+    return jsonify([
+        {"id": r[0], "course_code": r[1], "course_name": r[2], "course_type": r[3], "credits": r[4], "enrolled_at": r[5]}
+        for r in rows
+    ])
+
+
+@app.route("/api/digital_id/<roll>")
+def get_digital_id(roll):
+    conn = sqlite3.connect("database.db")
+    c = conn.cursor()
+    c.execute("SELECT id, name, roll_number, registered_at FROM students WHERE roll_number = ?", (roll,))
+    st = c.fetchone()
+    if not st:
+        conn.close()
+        return jsonify({"success": False, "message": "Student not found."})
+    sid, name, rno, reg_at = st
+    c.execute("SELECT COUNT(DISTINCT date) FROM attendance")
+    total_days = c.fetchone()[0] or 1
+    c.execute("SELECT COUNT(*) FROM attendance WHERE student_id = ?", (sid,))
+    present_days = c.fetchone()[0]
+    att_pct = round((present_days / total_days) * 100, 1)
+
+    c.execute("SELECT grade, credits FROM academic_marks WHERE roll_number = ?", (rno,))
+    marks = c.fetchall()
+    tp = sum(GRADE_POINTS.get(m[0], 0) * float(m[1] or 0) for m in marks)
+    tc = sum(float(m[1] or 0) for m in marks)
+    cgpa = round(tp / tc, 2) if tc > 0 else 0.0
+    conn.close()
+
+    return jsonify({
+        "success": True,
+        "name": name,
+        "roll": rno,
+        "department": "B.E. Computer Science & Engineering",
+        "academic_year": "2026 - 2027",
+        "attendance_pct": att_pct,
+        "cgpa": cgpa,
+        "card_code": f"VHT-ID-{rno}",
+        "registered_at": reg_at or "2026",
+    })
+
+
+@app.route("/curriculum")
+def curriculum_page():
+    return render_template("curriculum.html")
+
+
+@app.route("/api/curriculum")
+def get_curriculum():
+    sem = request.args.get("semester", "").strip()
+    conn = sqlite3.connect("database.db")
+    c = conn.cursor()
+    if sem and sem.isdigit():
+        c.execute(
+            "SELECT id, semester, course_code, course_title, category, ltp, credits, syllabus_summary FROM curriculum_courses WHERE semester = ? ORDER BY id ASC",
+            (int(sem),),
+        )
+    else:
+        c.execute(
+            "SELECT id, semester, course_code, course_title, category, ltp, credits, syllabus_summary FROM curriculum_courses ORDER BY semester ASC, id ASC"
+        )
+    rows = c.fetchall()
+    conn.close()
+    return jsonify([
+        {
+            "id": r[0], "semester": r[1], "course_code": r[2], "course_title": r[3],
+            "category": r[4], "ltp": r[5], "credits": r[6], "syllabus_summary": r[7],
+        }
+        for r in rows
+    ])
+
+
+@app.route("/api/student_details/<roll>", methods=["GET", "POST"])
+def handle_student_details(roll):
+    conn = sqlite3.connect("database.db")
+    c = conn.cursor()
+    if request.method == "POST":
+        data = request.json or {}
+        c.execute(
+            """
+            INSERT INTO student_profiles (roll_number, email, phone, department, batch, semester, section, mentor_name, dob, address, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(roll_number) DO UPDATE SET
+                email=excluded.email,
+                phone=excluded.phone,
+                department=excluded.department,
+                batch=excluded.batch,
+                semester=excluded.semester,
+                section=excluded.section,
+                mentor_name=excluded.mentor_name,
+                dob=excluded.dob,
+                address=excluded.address,
+                updated_at=excluded.updated_at
+            """,
+            (
+                roll,
+                (data.get("email") or "").strip(),
+                (data.get("phone") or "").strip(),
+                (data.get("department") or "B.E. Computer Science & Engineering").strip(),
+                (data.get("batch") or "2023 - 2027").strip(),
+                (data.get("semester") or "Sem 5").strip(),
+                (data.get("section") or "A").strip(),
+                (data.get("mentor_name") or "Dr. K. Priya").strip(),
+                (data.get("dob") or "").strip(),
+                (data.get("address") or "").strip(),
+                datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            ),
+        )
+        conn.commit()
+        conn.close()
+        return jsonify({"success": True, "message": "Student details saved successfully!"})
+
+    c.execute(
+        "SELECT email, phone, department, batch, semester, section, mentor_name, dob, address, updated_at FROM student_profiles WHERE roll_number = ?",
+        (roll,),
+    )
+    row = c.fetchone()
+    conn.close()
+    if not row:
+        return jsonify({
+            "roll_number": roll, "email": "", "phone": "",
+            "department": "B.E. Computer Science & Engineering",
+            "batch": "2023 - 2027", "semester": "Sem 5", "section": "A",
+            "mentor_name": "Dr. K. Priya", "dob": "", "address": "", "updated_at": ""
+        })
+    return jsonify({
+        "roll_number": roll, "email": row[0], "phone": row[1], "department": row[2],
+        "batch": row[3], "semester": row[4], "section": row[5], "mentor_name": row[6],
+        "dob": row[7], "address": row[8], "updated_at": row[9]
+    })
+
+
+QUIZ_BANK = {
+    "Python Programming": [
+        {"q": "Which keyword defines a function in Python?", "opts": ["func", "def", "function", "lambda"], "ans": 1},
+        {"q": "What is the time complexity of dictionary key lookup on average?", "opts": ["O(n)", "O(log n)", "O(1)", "O(n^2)"], "ans": 2},
+        {"q": "Which data type is immutable in Python?", "opts": ["list", "dict", "set", "tuple"], "ans": 3},
+    ],
+    "Data Structures": [
+        {"q": "Which data structure follows LIFO order?", "opts": ["Queue", "Stack", "Linked List", "Heap"], "ans": 1},
+        {"q": "In-order traversal of a BST produces elements in:", "opts": ["Reverse order", "Random order", "Sorted order", "Level order"], "ans": 2},
+        {"q": "Which algorithm finds shortest paths from a single source with non-negative weights?", "opts": ["Dijkstra", "Kruskal", "Prim", "DFS"], "ans": 0},
+    ],
+    "Machine Learning": [
+        {"q": "Which metric is best for imbalanced binary classification?", "opts": ["Accuracy", "F1-Score", "MSE", "R-squared"], "ans": 1},
+        {"q": "Which technique reduces overfitting by randomly dropping neurons?", "opts": ["BatchNorm", "Dropout", "Pooling", "PCA"], "ans": 1},
+        {"q": "K-Means is an example of:", "opts": ["Supervised learning", "Unsupervised learning", "Reinforcement learning", "Transfer learning"], "ans": 1},
+    ],
+}
+
+
+@app.route("/api/attendance_predictor/<roll>")
+def attendance_predictor(roll):
+    conn = sqlite3.connect("database.db")
+    c = conn.cursor()
+    c.execute("SELECT id, name FROM students WHERE roll_number = ?", (roll,))
+    st = c.fetchone()
+    if not st:
+        conn.close()
+        return jsonify({"success": False, "message": "Student not found."})
+    sid, name = st
+    c.execute("SELECT COUNT(DISTINCT date) FROM attendance")
+    total_days = c.fetchone()[0] or 0
+    c.execute("SELECT COUNT(*) FROM attendance WHERE student_id = ?", (sid,))
+    present_days = c.fetchone()[0] or 0
+    conn.close()
+
+    pct = round((present_days / total_days) * 100, 1) if total_days > 0 else 0.0
+    if total_days == 0:
+        needed = 0
+        bunkable = 0
+        status = "No class days recorded yet"
+    elif pct >= 75.0:
+        needed = 0
+        bunkable = max(0, int((present_days / 0.75) - total_days))
+        status = "Eligible (>= 75%)"
+    else:
+        bunkable = 0
+        # (present + x) / (total + x) >= 0.75 => x >= 3*total - 4*present
+        needed = max(1, 3 * total_days - 4 * present_days)
+        status = "Shortage (< 75%)"
+
+    return jsonify({
+        "success": True,
+        "name": name,
+        "roll": roll,
+        "present_days": present_days,
+        "total_days": total_days,
+        "percentage": pct,
+        "status": status,
+        "classes_needed_for_75": needed,
+        "safe_absences": bunkable,
+    })
+
+
+@app.route("/api/quiz", methods=["GET", "POST"])
+def handle_quiz():
+    if request.method == "POST":
+        data = request.json or {}
+        roll = (data.get("roll_number") or "").strip()
+        subject = (data.get("subject") or "").strip()
+        answers = data.get("answers") or []
+        questions = QUIZ_BANK.get(subject, [])
+        if not roll or not questions:
+            return jsonify({"success": False, "message": "Roll number and valid subject are required."})
+        score = sum(1 for i, q in enumerate(questions) if i < len(answers) and answers[i] == q["ans"])
+        total = len(questions)
+        conn = sqlite3.connect("database.db")
+        c = conn.cursor()
+        c.execute(
+            "INSERT INTO quiz_attempts (roll_number, subject, score, total, attempted_at) VALUES (?, ?, ?, ?, ?)",
+            (roll, subject, score, total, datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+        )
+        conn.commit()
+        conn.close()
+        return jsonify({"success": True, "score": score, "total": total})
+
+    subject = (request.args.get("subject") or "Python Programming").strip()
+    roll = (request.args.get("roll") or "").strip()
+    questions = [{"q": q["q"], "opts": q["opts"]} for q in QUIZ_BANK.get(subject, [])]
+    history = []
+    if roll:
+        conn = sqlite3.connect("database.db")
+        c = conn.cursor()
+        c.execute(
+            "SELECT subject, score, total, attempted_at FROM quiz_attempts WHERE roll_number = ? ORDER BY id DESC LIMIT 10",
+            (roll,),
+        )
+        history = [{"subject": r[0], "score": r[1], "total": r[2], "attempted_at": r[3]} for r in c.fetchall()]
+        conn.close()
+    return jsonify({"subjects": list(QUIZ_BANK.keys()), "subject": subject, "questions": questions, "history": history})
+
+
+@app.route("/api/academic_calendar")
+def get_academic_calendar():
+    conn = sqlite3.connect("database.db")
+    c = conn.cursor()
+    c.execute("SELECT id, event_date, title, category, description FROM academic_calendar ORDER BY event_date ASC")
+    rows = c.fetchall()
+    conn.close()
+    return jsonify([
+        {"id": r[0], "event_date": r[1], "title": r[2], "category": r[3], "description": r[4]}
+        for r in rows
+    ])
+
+
+@app.route("/api/library", methods=["GET", "POST"])
+def handle_library():
+    conn = sqlite3.connect("database.db")
+    c = conn.cursor()
+    if request.method == "POST":
+        data = request.json or {}
+        action = (data.get("action") or "issue").strip()
+        roll = (data.get("roll_number") or "").strip()
+        if action == "return":
+            issue_id = data.get("issue_id")
+            c.execute("SELECT book_id, status FROM book_issues WHERE id = ?", (issue_id,))
+            row = c.fetchone()
+            if row and row[1] == "Issued":
+                c.execute("UPDATE book_issues SET status = 'Returned' WHERE id = ?", (issue_id,))
+                c.execute("UPDATE library_books SET available_copies = available_copies + 1 WHERE id = ?", (row[0],))
+                conn.commit()
+            conn.close()
+            return jsonify({"success": True, "message": "Book returned."})
+
+        book_id = data.get("book_id")
+        if not roll or not book_id:
+            conn.close()
+            return jsonify({"success": False, "message": "Roll number and book ID required."})
+        c.execute("SELECT title, available_copies FROM library_books WHERE id = ?", (book_id,))
+        bk = c.fetchone()
+        if not bk or bk[1] <= 0:
+            conn.close()
+            return jsonify({"success": False, "message": "Book not available."})
+        from datetime import timedelta
+        today = datetime.now()
+        due = (today + timedelta(days=14)).strftime("%Y-%m-%d")
+        c.execute(
+            "INSERT INTO book_issues (book_id, roll_number, book_title, issue_date, due_date, status) VALUES (?, ?, ?, ?, ?, 'Issued')",
+            (book_id, roll, bk[0], today.strftime("%Y-%m-%d"), due),
+        )
+        c.execute("UPDATE library_books SET available_copies = available_copies - 1 WHERE id = ?", (book_id,))
+        conn.commit()
+        conn.close()
+        return jsonify({"success": True, "message": f"Issued '{bk[0]}' (Due: {due})."})
+
+    roll = (request.args.get("roll") or "").strip()
+    c.execute("SELECT id, isbn, title, author, category, available_copies FROM library_books ORDER BY id ASC")
+    books = [
+        {"id": r[0], "isbn": r[1], "title": r[2], "author": r[3], "category": r[4], "available_copies": r[5]}
+        for r in c.fetchall()
+    ]
+    issued = []
+    if roll:
+        c.execute(
+            "SELECT id, book_title, issue_date, due_date, status FROM book_issues WHERE roll_number = ? ORDER BY id DESC",
+            (roll,),
+        )
+        issued = [
+            {"id": r[0], "book_title": r[1], "issue_date": r[2], "due_date": r[3], "status": r[4]}
+            for r in c.fetchall()
+        ]
+    conn.close()
+    return jsonify({"books": books, "issued": issued})
+
+
+@app.route("/api/projects", methods=["GET", "POST", "DELETE"])
+def handle_projects():
+    conn = sqlite3.connect("database.db")
+    c = conn.cursor()
+    if request.method == "POST":
+        data = request.json or {}
+        roll = (data.get("roll_number") or "").strip()
+        ptype = (data.get("project_type") or "Capstone Project").strip()
+        title = (data.get("title") or "").strip()
+        guide = (data.get("guide_name") or "").strip()
+        milestone = (data.get("milestone") or "").strip()
+        status = (data.get("status") or "In Progress").strip()
+        if not roll or not title or not guide or not milestone:
+            conn.close()
+            return jsonify({"success": False, "message": "All project fields are required."})
+        c.execute(
+            "INSERT INTO student_projects (roll_number, project_type, title, guide_name, milestone, status, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (roll, ptype, title, guide, milestone, status, datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+        )
+        conn.commit()
+        conn.close()
+        return jsonify({"success": True, "message": "Project milestone logged."})
+
+    if request.method == "DELETE":
+        pid = request.args.get("id")
+        c.execute("DELETE FROM student_projects WHERE id = ?", (pid,))
+        conn.commit()
+        conn.close()
+        return jsonify({"success": True})
+
+    roll = (request.args.get("roll") or "").strip()
+    c.execute(
+        "SELECT id, project_type, title, guide_name, milestone, status, updated_at FROM student_projects WHERE roll_number = ? ORDER BY id DESC",
+        (roll,),
+    )
+    rows = c.fetchall()
+    conn.close()
+    return jsonify([
+        {"id": r[0], "project_type": r[1], "title": r[2], "guide_name": r[3], "milestone": r[4], "status": r[5], "updated_at": r[6]}
+        for r in rows
+    ])
+
+
+@app.route("/api/campus_passes", methods=["GET", "POST"])
+def handle_campus_passes():
+    conn = sqlite3.connect("database.db")
+    c = conn.cursor()
+    if request.method == "POST":
+        data = request.json or {}
+        roll = (data.get("roll_number") or "").strip()
+        pass_type = (data.get("pass_type") or "Bus Pass").strip()
+        details = (data.get("details") or "").strip()
+        if not roll or not details:
+            conn.close()
+            return jsonify({"success": False, "message": "Roll number and details are required."})
+        pass_code = f"VHT-PASS-{str(_uuid.uuid4())[:6].upper()}"
+        c.execute(
+            "INSERT INTO campus_passes (roll_number, pass_type, details, status, pass_code, created_at) VALUES (?, ?, ?, 'Approved', ?, ?)",
+            (roll, pass_type, details, pass_code, datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+        )
+        conn.commit()
+        conn.close()
+        return jsonify({"success": True, "message": f"{pass_type} issued ({pass_code})."})
+
+    roll = (request.args.get("roll") or "").strip()
+    c.execute(
+        "SELECT id, pass_type, details, status, pass_code, created_at FROM campus_passes WHERE roll_number = ? ORDER BY id DESC",
+        (roll,),
+    )
+    rows = c.fetchall()
+    conn.close()
+    return jsonify([
+        {"id": r[0], "pass_type": r[1], "details": r[2], "status": r[3], "pass_code": r[4], "created_at": r[5]}
+        for r in rows
+    ])
+
+
+ALUMNI_DIRECTORY = [
+    {"name": "Arun Prasad", "batch": "2021", "company": "Zoho Corp", "role": "Member Technical Staff", "domain": "Backend & Cloud"},
+    {"name": "Divya Lakshmi", "batch": "2022", "company": "TCS Digital", "role": "Systems Engineer", "domain": "AI & Data Science"},
+    {"name": "Karthik Raja", "batch": "2020", "company": "Amazon", "role": "SDE-II", "domain": "Distributed Systems"},
+    {"name": "Sneha Ramesh", "batch": "2023", "company": "Infosys Finacle", "role": "Full Stack Developer", "domain": "React & Python"},
+]
+
+MESS_MENU = [
+    {"day": "Monday", "breakfast": "Idli, Sambar, Chutney", "lunch": "Rice, Sambar, Poriyal, Curd", "dinner": "Chapati, Dal Fry, Veg Kurma"},
+    {"day": "Tuesday", "breakfast": "Pongal, Vada, Chutney", "lunch": "Variety Rice, Potato Fry, Appalam", "dinner": "Dosa, Tomato Chutney"},
+    {"day": "Wednesday", "breakfast": "Poori, Masala", "lunch": "Rice, Karakozhambu, Egg/Paneer", "dinner": "Veg Pulao, Raita"},
+    {"day": "Thursday", "breakfast": "Dosa, Sambar", "lunch": "Rice, Rasam, Kootu, Curd", "dinner": "Idiyappam, Coconut Milk / Kurma"},
+    {"day": "Friday", "breakfast": "Uthappam, Chutney", "lunch": "Veg Biryani, Raita, Sweet", "dinner": "Chapati, Channa Masala"},
+    {"day": "Saturday", "breakfast": "Rava Khichdi, Chutney", "lunch": "Rice, Mor Kozhambu, Poriyal", "dinner": "Parotta, Salna"},
+    {"day": "Sunday", "breakfast": "Masala Dosa, Coffee", "lunch": "Special Biryani / Chicken & Paneer", "dinner": "Light Tiffin & Milk"},
+]
+
+STUDENT_CLUBS = [
+    {"name": "AI & Robotics Club", "coordinator": "Dr. S. Anitha", "schedule": "Wednesdays 03:30 PM"},
+    {"name": "Coding & CP Club", "coordinator": "Prof. R. Karthik", "schedule": "Fridays 03:30 PM"},
+    {"name": "NSS (National Service Scheme)", "coordinator": "Dr. L. Meenakshi", "schedule": "Saturdays 09:30 AM"},
+    {"name": "IEEE Student Branch", "coordinator": "Dr. K. Priya", "schedule": "Thursdays 04:00 PM"},
+]
+
+
+@app.route("/api/alumni", methods=["GET", "POST"])
+def handle_alumni():
+    conn = sqlite3.connect("database.db")
+    c = conn.cursor()
+    if request.method == "POST":
+        data = request.json or {}
+        roll = (data.get("roll_number") or "").strip()
+        alumni_name = (data.get("alumni_name") or "").strip()
+        company = (data.get("company") or "").strip()
+        topic = (data.get("topic") or "").strip()
+        if not roll or not alumni_name or not topic:
+            conn.close()
+            return jsonify({"success": False, "message": "Roll number, alumni, and topic are required."})
+        c.execute(
+            "INSERT INTO alumni_requests (roll_number, alumni_name, company, topic, status, created_at) VALUES (?, ?, ?, ?, 'Requested', ?)",
+            (roll, alumni_name, company, topic, datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+        )
+        conn.commit()
+        conn.close()
+        return jsonify({"success": True, "message": f"Mentorship request sent to {alumni_name}."})
+
+    roll = (request.args.get("roll") or "").strip()
+    reqs = []
+    if roll:
+        c.execute(
+            "SELECT id, alumni_name, company, topic, status, created_at FROM alumni_requests WHERE roll_number = ? ORDER BY id DESC",
+            (roll,),
+        )
+        reqs = [{"id": r[0], "alumni_name": r[1], "company": r[2], "topic": r[3], "status": r[4], "created_at": r[5]} for r in c.fetchall()]
+    conn.close()
+    return jsonify({"directory": ALUMNI_DIRECTORY, "requests": reqs})
+
+
+@app.route("/api/hostel", methods=["GET", "POST"])
+def handle_hostel():
+    conn = sqlite3.connect("database.db")
+    c = conn.cursor()
+    if request.method == "POST":
+        data = request.json or {}
+        roll = (data.get("roll_number") or "").strip()
+        block_room = (data.get("block_room") or "").strip()
+        issue_type = (data.get("issue_type") or "Mess Feedback").strip()
+        details = (data.get("details") or "").strip()
+        if not roll or not block_room or not details:
+            conn.close()
+            return jsonify({"success": False, "message": "Roll number, block/room, and details are required."})
+        c.execute(
+            "INSERT INTO hostel_requests (roll_number, block_room, issue_type, details, status, created_at) VALUES (?, ?, ?, ?, 'Submitted', ?)",
+            (roll, block_room, issue_type, details, datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+        )
+        conn.commit()
+        conn.close()
+        return jsonify({"success": True, "message": "Hostel / Mess request submitted."})
+
+    roll = (request.args.get("roll") or "").strip()
+    reqs = []
+    if roll:
+        c.execute(
+            "SELECT id, block_room, issue_type, details, status, created_at FROM hostel_requests WHERE roll_number = ? ORDER BY id DESC",
+            (roll,),
+        )
+        reqs = [{"id": r[0], "block_room": r[1], "issue_type": r[2], "details": r[3], "status": r[4], "created_at": r[5]} for r in c.fetchall()]
+    conn.close()
+    return jsonify({"menu": MESS_MENU, "requests": reqs})
+
+
+@app.route("/api/clubs", methods=["GET", "POST", "DELETE"])
+def handle_clubs():
+    conn = sqlite3.connect("database.db")
+    c = conn.cursor()
+    if request.method == "POST":
+        data = request.json or {}
+        roll = (data.get("roll_number") or "").strip()
+        club_name = (data.get("club_name") or "").strip()
+        if not roll or not club_name:
+            conn.close()
+            return jsonify({"success": False, "message": "Roll number and club name required."})
+        try:
+            c.execute(
+                "INSERT INTO club_memberships (roll_number, club_name, role, joined_at) VALUES (?, ?, 'Member', ?)",
+                (roll, club_name, datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+            )
+            conn.commit()
+            conn.close()
+            return jsonify({"success": True, "message": f"Joined {club_name}!"})
+        except sqlite3.IntegrityError:
+            conn.close()
+            return jsonify({"success": False, "message": "Already a member of this club."})
+
+    if request.method == "DELETE":
+        cid = request.args.get("id")
+        c.execute("DELETE FROM club_memberships WHERE id = ?", (cid,))
+        conn.commit()
+        conn.close()
+        return jsonify({"success": True})
+
+    roll = (request.args.get("roll") or "").strip()
+    joined = []
+    if roll:
+        c.execute("SELECT id, club_name, role, joined_at FROM club_memberships WHERE roll_number = ? ORDER BY id DESC", (roll,))
+        joined = [{"id": r[0], "club_name": r[1], "role": r[2], "joined_at": r[3]} for r in c.fetchall()]
+    conn.close()
+    return jsonify({"clubs": STUDENT_CLUBS, "joined": joined})
+
+
+FACULTY_DIRECTORY = [
+    {"name": "Dr. K. Priya", "dept": "CSE", "specialization": "Python & Cloud Systems", "cabin": "CS-201", "hours": "Mon-Fri 02:00 PM - 04:00 PM"},
+    {"name": "Prof. R. Karthik", "dept": "CSE", "specialization": "Algorithms & Competitive Coding", "cabin": "CS-202", "hours": "Tue-Thu 03:00 PM - 04:30 PM"},
+    {"name": "Dr. S. Anitha", "dept": "AI & DS", "specialization": "Deep Learning & Computer Vision", "cabin": "AI-101", "hours": "Mon-Wed 11:00 AM - 01:00 PM"},
+    {"name": "Prof. M. Vignesh", "dept": "IT", "specialization": "Cloud & DevOps", "cabin": "CS-304", "hours": "Wed-Fri 02:30 PM - 04:00 PM"},
+]
+
+CIRCULARS_DATA = [
+    {"ref": "VHT/CIR/2026/104", "date": "2026-12-24", "title": "End-Semester Practical Exam Schedule", "dept": "Exam Cell", "summary": "Lab exams commence from Jan 12, 2027. Carry Hall Ticket & Record."},
+    {"ref": "VHT/CIR/2026/103", "date": "2026-12-20", "title": "AICTE IDEA Lab Winter Bootcamp", "dept": "Innovation Cell", "summary": "3-day hands-on 3D printing & IoT workshop open to all departments."},
+    {"ref": "VHT/CIR/2026/102", "date": "2026-12-15", "title": "Scholarship Renewal Deadline", "dept": "Admin Office", "summary": "Submit First Graduate & Merit renewal forms before Jan 10, 2027."},
+]
+
+JOB_OPENINGS = [
+    {"company": "Zoho Corp", "role": "Software Developer Intern", "ctc": "₹25,000/mo", "eligibility": "CGPA >= 7.5", "deadline": "2027-01-15"},
+    {"company": "TCS Digital", "role": "Systems Engineer", "ctc": "7.0 LPA", "eligibility": "CGPA >= 7.0, No Arrears", "deadline": "2027-01-20"},
+    {"company": "Infosys SP", "role": "Specialist Programmer", "ctc": "9.5 LPA", "eligibility": "CGPA >= 8.0", "deadline": "2027-01-25"},
+    {"company": "Freshworks", "role": "Full Stack Intern", "ctc": "₹30,000/mo", "eligibility": "All CS/IT/AI&DS", "deadline": "2027-01-30"},
+]
+
+
+@app.route("/api/faculty")
+def get_faculty():
+    return jsonify(FACULTY_DIRECTORY)
+
+
+@app.route("/api/circulars")
+def get_circulars():
+    return jsonify(CIRCULARS_DATA)
+
+
+@app.route("/api/lost_found", methods=["GET", "POST"])
+def handle_lost_found():
+    conn = sqlite3.connect("database.db")
+    c = conn.cursor()
+    if request.method == "POST":
+        data = request.json or {}
+        if data.get("action") == "claim":
+            c.execute("UPDATE lost_found_items SET status = 'Claimed' WHERE id = ?", (data.get("id"),))
+            conn.commit()
+            conn.close()
+            return jsonify({"success": True})
+        roll = (data.get("roll_number") or "").strip()
+        itype = (data.get("item_type") or "Lost").strip()
+        iname = (data.get("item_name") or "").strip()
+        loc = (data.get("location") or "").strip()
+        contact = (data.get("contact") or "").strip()
+        if not roll or not iname or not loc:
+            conn.close()
+            return jsonify({"success": False, "message": "Roll number, item name, and location required."})
+        c.execute(
+            "INSERT INTO lost_found_items (roll_number, item_type, item_name, location, contact, status, created_at) VALUES (?, ?, ?, ?, ?, 'Open', ?)",
+            (roll, itype, iname, loc, contact, datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+        )
+        conn.commit()
+        conn.close()
+        return jsonify({"success": True, "message": "Lost & Found item posted."})
+
+    c.execute("SELECT id, roll_number, item_type, item_name, location, contact, status, created_at FROM lost_found_items ORDER BY id DESC")
+    rows = c.fetchall()
+    conn.close()
+    return jsonify([
+        {"id": r[0], "roll_number": r[1], "item_type": r[2], "item_name": r[3], "location": r[4], "contact": r[5], "status": r[6], "created_at": r[7]}
+        for r in rows
+    ])
+
+
+@app.route("/api/sports", methods=["GET", "POST"])
+def handle_sports():
+    conn = sqlite3.connect("database.db")
+    c = conn.cursor()
+    if request.method == "POST":
+        data = request.json or {}
+        roll = (data.get("roll_number") or "").strip()
+        fac = (data.get("facility") or "Badminton Court").strip()
+        bdate = (data.get("booking_date") or "").strip()
+        slot = (data.get("time_slot") or "04:00 PM - 05:00 PM").strip()
+        if not roll or not bdate:
+            conn.close()
+            return jsonify({"success": False, "message": "Roll number and date required."})
+        c.execute(
+            "INSERT INTO sports_bookings (roll_number, facility, booking_date, time_slot, status, created_at) VALUES (?, ?, ?, ?, 'Confirmed', ?)",
+            (roll, fac, bdate, slot, datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+        )
+        conn.commit()
+        conn.close()
+        return jsonify({"success": True, "message": f"{fac} slot confirmed!"})
+
+    roll = (request.args.get("roll") or "").strip()
+    c.execute("SELECT id, facility, booking_date, time_slot, status, created_at FROM sports_bookings WHERE roll_number = ? ORDER BY id DESC", (roll,))
+    rows = c.fetchall()
+    conn.close()
+    return jsonify([
+        {"id": r[0], "facility": r[1], "booking_date": r[2], "time_slot": r[3], "status": r[4], "created_at": r[5]}
+        for r in rows
+    ])
+
+
+@app.route("/api/revaluation", methods=["GET", "POST"])
+def handle_revaluation():
+    conn = sqlite3.connect("database.db")
+    c = conn.cursor()
+    if request.method == "POST":
+        data = request.json or {}
+        roll = (data.get("roll_number") or "").strip()
+        code = (data.get("course_code") or "").strip()
+        rtype = (data.get("req_type") or "Revaluation").strip()
+        sem = (data.get("semester") or "Sem 5").strip()
+        if not roll or not code:
+            conn.close()
+            return jsonify({"success": False, "message": "Roll number and course code required."})
+        c.execute(
+            "INSERT INTO revaluation_requests (roll_number, course_code, req_type, semester, status, created_at) VALUES (?, ?, ?, ?, 'Submitted', ?)",
+            (roll, code, rtype, sem, datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+        )
+        conn.commit()
+        conn.close()
+        return jsonify({"success": True, "message": f"{rtype} application submitted for {code}."})
+
+    roll = (request.args.get("roll") or "").strip()
+    c.execute("SELECT id, course_code, req_type, semester, status, created_at FROM revaluation_requests WHERE roll_number = ? ORDER BY id DESC", (roll,))
+    rows = c.fetchall()
+    conn.close()
+    return jsonify([
+        {"id": r[0], "course_code": r[1], "req_type": r[2], "semester": r[3], "status": r[4], "created_at": r[5]}
+        for r in rows
+    ])
+
+
+@app.route("/api/jobs", methods=["GET", "POST"])
+def handle_jobs():
+    conn = sqlite3.connect("database.db")
+    c = conn.cursor()
+    if request.method == "POST":
+        data = request.json or {}
+        roll = (data.get("roll_number") or "").strip()
+        comp = (data.get("company") or "").strip()
+        role = (data.get("role_title") or "").strip()
+        if not roll or not comp or not role:
+            conn.close()
+            return jsonify({"success": False, "message": "Roll number, company, and role required."})
+        try:
+            c.execute(
+                "INSERT INTO job_applications (roll_number, company, role_title, status, applied_at) VALUES (?, ?, ?, 'Applied', ?)",
+                (roll, comp, role, datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+            )
+            conn.commit()
+            conn.close()
+            return jsonify({"success": True, "message": f"Applied to {comp} ({role})!"})
+        except sqlite3.IntegrityError:
+            conn.close()
+            return jsonify({"success": False, "message": "Already applied to this role."})
+
+    roll = (request.args.get("roll") or "").strip()
+    applied = []
+    if roll:
+        c.execute("SELECT id, company, role_title, status, applied_at FROM job_applications WHERE roll_number = ? ORDER BY id DESC", (roll,))
+        applied = [{"id": r[0], "company": r[1], "role_title": r[2], "status": r[3], "applied_at": r[4]} for r in c.fetchall()]
+    conn.close()
+    return jsonify({"openings": JOB_OPENINGS, "applied": applied})
+
+
+@app.route("/faculty_dashboard")
+def faculty_dashboard():
+    if not session.get("faculty_logged_in") and not session.get("logged_in"):
+        return redirect(url_for("login_page"))
+    return render_template("faculty_dashboard.html", faculty_id=session.get("faculty_id") or session.get("admin_user", "faculty"))
+
+
+@app.route("/api/faculty_activity")
+@faculty_or_admin_required
+def faculty_activity():
+    fid = (request.args.get("faculty_id") or session.get("faculty_id") or session.get("admin_user") or "faculty").strip()
+    conn = sqlite3.connect("database.db")
+    c = conn.cursor()
+    c.execute("SELECT id, content, category, posted_at FROM notices WHERE posted_by = ? ORDER BY id DESC", (fid,))
+    notices = [{"id": r[0], "content": r[1], "category": r[2], "posted_at": r[3]} for r in c.fetchall()]
+    c.execute("SELECT id, title, subject, task_type, due_date, created_at FROM academic_tasks WHERE posted_by = ? ORDER BY id DESC", (fid,))
+    tasks = [{"id": r[0], "title": r[1], "subject": r[2], "task_type": r[3], "due_date": r[4], "created_at": r[5]} for r in c.fetchall()]
+    c.execute("SELECT id, roll_number, meeting_date, notes, action_plan FROM mentoring_logs WHERE mentor_name = ? ORDER BY id DESC", (fid,))
+    mentoring = [{"id": r[0], "roll_number": r[1], "meeting_date": r[2], "notes": r[3], "action_plan": r[4]} for r in c.fetchall()]
+    conn.close()
+    return jsonify({"faculty_id": fid, "notices": notices, "tasks": tasks, "mentoring": mentoring})
+
+
+@app.route("/api/admin_overview")
+@login_required
+def admin_overview():
+    conn = sqlite3.connect("database.db")
+    c = conn.cursor()
+    c.execute("SELECT id, content, category, posted_at, COALESCE(posted_by, 'admin') FROM notices ORDER BY id DESC LIMIT 20")
+    notices = [{"id": r[0], "content": r[1], "category": r[2], "posted_at": r[3], "posted_by": r[4]} for r in c.fetchall()]
+    c.execute("SELECT id, roll_number, course_code, req_type, semester, status FROM revaluation_requests ORDER BY id DESC LIMIT 20")
+    revals = [{"id": r[0], "roll": r[1], "code": r[2], "type": r[3], "sem": r[4], "status": r[5]} for r in c.fetchall()]
+    c.execute("SELECT id, roll_number, book_title, due_date, status FROM book_issues ORDER BY id DESC LIMIT 20")
+    library = [{"id": r[0], "roll": r[1], "book": r[2], "due": r[3], "status": r[4]} for r in c.fetchall()]
+    c.execute("SELECT id, roll_number, project_type, title, guide_name, milestone, status FROM student_projects ORDER BY id DESC LIMIT 20")
+    projects = [{"id": r[0], "roll": r[1], "type": r[2], "title": r[3], "guide": r[4], "milestone": r[5], "status": r[6]} for r in c.fetchall()]
+    c.execute("SELECT id, roll_number, pass_type, details, pass_code, status FROM campus_passes ORDER BY id DESC LIMIT 20")
+    passes = [{"id": r[0], "roll": r[1], "type": r[2], "details": r[3], "code": r[4], "status": r[5]} for r in c.fetchall()]
+    c.execute("SELECT id, roll_number, item_type, item_name, location, status FROM lost_found_items ORDER BY id DESC LIMIT 20")
+    lost_found = [{"id": r[0], "roll": r[1], "type": r[2], "name": r[3], "location": r[4], "status": r[5]} for r in c.fetchall()]
+    c.execute("SELECT id, roll_number, facility, booking_date, time_slot, status FROM sports_bookings ORDER BY id DESC LIMIT 20")
+    sports = [{"id": r[0], "roll": r[1], "facility": r[2], "date": r[3], "slot": r[4], "status": r[5]} for r in c.fetchall()]
+    c.execute("SELECT id, roll_number, company, role_title, status, applied_at FROM job_applications ORDER BY id DESC LIMIT 20")
+    jobs = [{"id": r[0], "roll": r[1], "company": r[2], "role": r[3], "status": r[4], "at": r[5]} for r in c.fetchall()]
+    c.execute("SELECT id, roll_number, block_room, issue_type, details, status FROM hostel_requests ORDER BY id DESC LIMIT 20")
+    hostel = [{"id": r[0], "roll": r[1], "room": r[2], "type": r[3], "details": r[4], "status": r[5]} for r in c.fetchall()]
+    conn.close()
+    return jsonify({
+        "notices": notices, "revaluations": revals, "library": library,
+        "projects": projects, "passes": passes, "lost_found": lost_found,
+        "sports": sports, "jobs": jobs, "hostel": hostel,
+    })
+
+
+# Initialize database on module load (for Gunicorn / Render)
+init_db()
+
 # ================== MAIN ==================
 if __name__ == "__main__":
-    init_db()
-    app.run(debug=True)
+    port = int(os.environ.get("PORT", 5000))
+    debug_mode = os.environ.get("FLASK_DEBUG", "true").lower() == "true"
+    app.run(host="0.0.0.0", port=port, debug=debug_mode)

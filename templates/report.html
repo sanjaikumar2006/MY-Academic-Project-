@@ -17,10 +17,9 @@
             <i class="fas fa-graduation-cap"></i> <span>Vel Tech High Tech</span>
         </div>
         <ul class="nav-links">
-            <li><a href="/"><i class="fas fa-comment-dots"></i> Chatbot</a></li>
-            <li><a href="/register"><i class="fas fa-user-plus"></i> Register</a></li>
-            <li><a href="/attendance"><i class="fas fa-camera"></i> Attendance</a></li>
-            <li><a href="/report" class="active"><i class="fas fa-file-alt"></i> Report</a></li>
+            <li><a href="/dashboard"><i class="fas fa-arrow-left"></i> Back to Dashboard</a></li>
+            <li><a href="/register"><i class="fas fa-user-plus"></i> Register Student</a></li>
+            <li><a href="/report" class="active"><i class="fas fa-file-alt"></i> Admin Hub & Reports</a></li>
         </ul>
     </nav>
 
@@ -160,6 +159,100 @@
                 </button>
             </div>
             <p id="event-status" style="margin-top: 10px; font-size: 0.85rem; display: none;"></p>
+        </div>
+
+        <!-- ACADEMIC TASKS & LEAVE APPROVALS (Admin Only) -->
+        <div style="margin-top: 50px; padding: 25px; background: rgba(255,255,255,0.03); border-radius: 20px; border: 1px solid var(--glass-border);">
+            <h3><i class="fas fa-tasks" style="color: var(--primary);"></i> Post Assignment / Exam</h3>
+            <p style="font-size: 0.85rem; color: #94a3b8; margin-bottom: 15px;">Publish assignments or exam schedules to the Student Academic Hub.</p>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px;">
+                <input type="text" id="task-title" class="form-input" placeholder="Title (e.g. Unit 4 Quiz)">
+                <input type="text" id="task-subject" class="form-input" placeholder="Subject (e.g. Machine Learning)">
+                <select id="task-type" class="form-input">
+                    <option value="Assignment">Assignment</option>
+                    <option value="Exam">Exam</option>
+                </select>
+                <input type="date" id="task-due" class="form-input">
+                <input type="text" id="task-desc" class="form-input" placeholder="Instructions">
+                <button onclick="postAcademicTask()" class="action-btn"><i class="fas fa-plus"></i> Publish</button>
+            </div>
+            <p id="task-status" style="margin-top: 10px; font-size: 0.85rem; display: none;"></p>
+
+            <h3 style="margin-top: 30px; margin-bottom: 12px;"><i class="fas fa-calendar-check" style="color: var(--secondary);"></i> Student Leave / OD Requests</h3>
+            <div class="report-table-container">
+                <table class="report-table">
+                    <thead>
+                        <tr>
+                            <th>Roll</th>
+                            <th>Name</th>
+                            <th>Type</th>
+                            <th>Dates</th>
+                            <th>Reason</th>
+                            <th>Status</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="admin-leave-body">
+                        <tr><td colspan="7" style="text-align:center; color:#94a3b8;">Loading requests...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <h3 style="margin-top: 30px; margin-bottom: 12px;"><i class="fas fa-certificate" style="color: var(--primary);"></i> Bonafide & Certificate Requests</h3>
+            <div class="report-table-container">
+                <table class="report-table">
+                    <thead><tr><th>Roll</th><th>Name</th><th>Type</th><th>Purpose</th><th>Status</th><th>Action</th></tr></thead>
+                    <tbody id="admin-cert-body"><tr><td colspan="6" style="text-align:center; color:#94a3b8;">Loading...</td></tr></tbody>
+                </table>
+            </div>
+
+            <h3 style="margin-top: 30px; margin-bottom: 12px;"><i class="fas fa-comment-medical" style="color: #fbbf24;"></i> Student Grievances</h3>
+            <div class="report-table-container">
+                <table class="report-table">
+                    <thead><tr><th>Roll</th><th>Category</th><th>Subject</th><th>Description</th><th>Status</th><th>Action</th></tr></thead>
+                    <tbody id="admin-griev-body"><tr><td colspan="6" style="text-align:center; color:#94a3b8;">Loading...</td></tr></tbody>
+                </table>
+            </div>
+
+            <h3 style="margin-top: 30px; margin-bottom: 12px;"><i class="fas fa-user-friends" style="color: #4ade80;"></i> Add Mentoring Note & Fee Record</h3>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-bottom: 15px;">
+                <input type="text" id="m-roll" class="form-input" placeholder="Roll No">
+                <input type="text" id="m-mentor" class="form-input" placeholder="Mentor Name" value="Dr. K. Priya">
+                <input type="text" id="m-notes" class="form-input" placeholder="Counseling Notes">
+                <input type="text" id="m-plan" class="form-input" placeholder="Action Plan">
+                <button onclick="addMentorLog()" class="action-btn"><i class="fas fa-plus"></i> Save Mentor Note</button>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px;">
+                <input type="text" id="f-roll" class="form-input" placeholder="Roll No">
+                <input type="text" id="f-type" class="form-input" placeholder="Fee Type (e.g. Tuition)" value="Tuition Fee">
+                <input type="number" id="f-amt" class="form-input" placeholder="Amount (₹)">
+                <input type="date" id="f-due" class="form-input">
+                <button onclick="addFeeRecord()" class="action-btn"><i class="fas fa-rupee-sign"></i> Assign Fee</button>
+            </div>
+
+            <h3 style="margin-top: 30px; margin-bottom: 12px;"><i class="fas fa-microchip" style="color: var(--primary);"></i> AICTE IDEA Lab Bookings</h3>
+            <div class="report-table-container">
+                <table class="report-table">
+                    <thead><tr><th>Roll</th><th>Equipment</th><th>Project</th><th>Date & Slot</th><th>Status</th><th>Action</th></tr></thead>
+                    <tbody id="admin-lab-body"><tr><td colspan="6" style="text-align:center; color:#94a3b8;">Loading...</td></tr></tbody>
+                </table>
+            </div>
+
+            <h3 style="margin-top: 30px; margin-bottom: 12px;"><i class="fas fa-bullhorn" style="color: var(--primary);"></i> All Notices (Admin & Faculty)</h3>
+            <div class="report-table-container">
+                <table class="report-table">
+                    <thead><tr><th>Category</th><th>Notice</th><th>Posted By</th><th>Posted At</th></tr></thead>
+                    <tbody id="admin-all-notices"><tr><td colspan="4" style="text-align:center; color:#94a3b8;">Loading...</td></tr></tbody>
+                </table>
+            </div>
+
+            <h3 style="margin-top: 30px; margin-bottom: 12px;"><i class="fas fa-layer-group" style="color: var(--primary);"></i> All Student Module Activity (Library, Revaluation, Jobs, Sports, Lost & Found, Hostel, Projects, Passes)</h3>
+            <div class="report-table-container">
+                <table class="report-table">
+                    <thead><tr><th>Module</th><th>Roll</th><th>Details</th><th>Status</th></tr></thead>
+                    <tbody id="admin-all-modules"><tr><td colspan="4" style="text-align:center; color:#94a3b8;">Loading...</td></tr></tbody>
+                </table>
+            </div>
         </div>
     </div>
 
@@ -370,7 +463,175 @@
             } catch (err) { }
         }
 
-        window.onload = loadReport;
+        async function postAcademicTask() {
+            const title = document.getElementById('task-title').value.trim();
+            const subject = document.getElementById('task-subject').value.trim();
+            const task_type = document.getElementById('task-type').value;
+            const due_date = document.getElementById('task-due').value;
+            const description = document.getElementById('task-desc').value.trim();
+            const status = document.getElementById('task-status');
+            if (!title || !subject || !due_date) return;
+            const res = await fetch('/api/tasks', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ title, subject, task_type, due_date, description })
+            });
+            const data = await res.json();
+            status.style.display = 'block';
+            status.style.color = data.success ? '#4ade80' : '#f87171';
+            status.innerText = data.message || (data.success ? 'Published!' : 'Failed.');
+            if (data.success) {
+                document.getElementById('task-title').value = '';
+                document.getElementById('task-desc').value = '';
+            }
+        }
+
+        async function loadAdminLeaves() {
+            const tbody = document.getElementById('admin-leave-body');
+            const res = await fetch('/api/leave_requests');
+            const rows = await res.json();
+            tbody.innerHTML = '';
+            if (rows.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:#94a3b8;">No leave or OD requests yet.</td></tr>';
+                return;
+            }
+            rows.forEach(r => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${r.roll_number}</td>
+                    <td>${r.student_name}</td>
+                    <td>${r.request_type}</td>
+                    <td>${r.from_date} to ${r.to_date}</td>
+                    <td>${r.reason}</td>
+                    <td><b>${r.status}</b></td>
+                    <td>
+                        <button onclick="setLeaveStatus(${r.id}, 'Approved')" style="background:#16a34a; color:#fff; border:none; padding:4px 10px; border-radius:6px; cursor:pointer; margin-right:5px;">Approve</button>
+                        <button onclick="setLeaveStatus(${r.id}, 'Rejected')" style="background:#dc2626; color:#fff; border:none; padding:4px 10px; border-radius:6px; cursor:pointer;">Reject</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        async function setLeaveStatus(id, status) {
+            await fetch(`/api/leave_requests/${id}/status`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ status })
+            });
+            await loadAdminLeaves();
+        }
+
+        async function loadAdminEgov() {
+            const cRes = await fetch('/api/certificates');
+            const certs = await cRes.json();
+            const cBody = document.getElementById('admin-cert-body');
+            cBody.innerHTML = certs.length ? '' : '<tr><td colspan="6" style="text-align:center; color:#94a3b8;">No certificate requests.</td></tr>';
+            certs.forEach(c => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td>${c.roll_number}</td><td>${c.student_name}</td><td>${c.cert_type}</td><td>${c.purpose}</td><td><b>${c.status}</b></td>
+                    <td><button onclick="setCertStatus(${c.id}, 'Approved')" style="background:#16a34a; color:#fff; border:none; padding:4px 10px; border-radius:6px; cursor:pointer; margin-right:5px;">Approve</button>
+                    <button onclick="setCertStatus(${c.id}, 'Rejected')" style="background:#dc2626; color:#fff; border:none; padding:4px 10px; border-radius:6px; cursor:pointer;">Reject</button></td>`;
+                cBody.appendChild(tr);
+            });
+
+            const gRes = await fetch('/api/grievances');
+            const grievs = await gRes.json();
+            const gBody = document.getElementById('admin-griev-body');
+            gBody.innerHTML = grievs.length ? '' : '<tr><td colspan="6" style="text-align:center; color:#94a3b8;">No grievances.</td></tr>';
+            grievs.forEach(g => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td>${g.roll_number}</td><td>${g.category}</td><td>${g.subject}</td><td>${g.description}</td><td><b>${g.status}</b></td>
+                    <td><button onclick="resolveGriev(${g.id})" style="background:#2563eb; color:#fff; border:none; padding:4px 10px; border-radius:6px; cursor:pointer;">Resolve</button></td>`;
+                gBody.appendChild(tr);
+            });
+
+            const lRes = await fetch('/api/idealab');
+            const labs = await lRes.json();
+            const lBody = document.getElementById('admin-lab-body');
+            lBody.innerHTML = labs.length ? '' : '<tr><td colspan="6" style="text-align:center; color:#94a3b8;">No IDEA Lab bookings.</td></tr>';
+            labs.forEach(b => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td>${b.roll_number}</td><td>${b.equipment}</td><td>${b.project_title}</td><td>${b.booking_date} (${b.time_slot})</td><td><b>${b.status}</b></td>
+                    <td><button onclick="setLabStatus(${b.id}, 'Approved')" style="background:#16a34a; color:#fff; border:none; padding:4px 10px; border-radius:6px; cursor:pointer; margin-right:5px;">Approve</button>
+                    <button onclick="setLabStatus(${b.id}, 'Rejected')" style="background:#dc2626; color:#fff; border:none; padding:4px 10px; border-radius:6px; cursor:pointer;">Reject</button></td>`;
+                lBody.appendChild(tr);
+            });
+        }
+
+        async function setLabStatus(id, status) {
+            await fetch(`/api/idealab/${id}/status`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) });
+            await loadAdminEgov();
+        }
+
+        async function setCertStatus(id, status) {
+            await fetch(`/api/certificates/${id}/status`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) });
+            await loadAdminEgov();
+        }
+
+        async function resolveGriev(id) {
+            const reply = prompt("Enter resolution reply for student:", "Resolved by Academic Office.");
+            if (reply === null) return;
+            await fetch(`/api/grievances/${id}/resolve`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'Resolved', admin_reply: reply }) });
+            await loadAdminEgov();
+        }
+
+        async function addMentorLog() {
+            const payload = {
+                roll_number: document.getElementById('m-roll').value.trim(),
+                mentor_name: document.getElementById('m-mentor').value.trim(),
+                notes: document.getElementById('m-notes').value.trim(),
+                action_plan: document.getElementById('m-plan').value.trim()
+            };
+            const res = await fetch('/api/mentoring', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+            const d = await res.json();
+            alert(d.message);
+        }
+
+        async function addFeeRecord() {
+            const payload = {
+                roll_number: document.getElementById('f-roll').value.trim(),
+                fee_type: document.getElementById('f-type').value.trim(),
+                amount: document.getElementById('f-amt').value,
+                due_date: document.getElementById('f-due').value
+            };
+            const res = await fetch('/api/fees', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+            const d = await res.json();
+            alert(d.message);
+        }
+
+        async function loadAdminOverview() {
+            const res = await fetch('/api/admin_overview');
+            const d = await res.json();
+
+            const nBody = document.getElementById('admin-all-notices');
+            nBody.innerHTML = d.notices.length ? '' : '<tr><td colspan="4" style="text-align:center; color:#94a3b8;">No notices.</td></tr>';
+            d.notices.forEach(n => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td><b>${n.category}</b></td><td>${n.content}</td><td><b>${n.posted_by}</b></td><td>${n.posted_at}</td>`;
+                nBody.appendChild(tr);
+            });
+
+            const mBody = document.getElementById('admin-all-modules');
+            const combined = [];
+            d.revaluations.forEach(x => combined.push(['Revaluation', x.roll, `${x.type}: ${x.code} (${x.sem})`, x.status]));
+            d.library.forEach(x => combined.push(['Library', x.roll, `${x.book} (Due: ${x.due})`, x.status]));
+            d.projects.forEach(x => combined.push(['Project', x.roll, `${x.type}: ${x.title} — ${x.milestone}`, x.status]));
+            d.passes.forEach(x => combined.push(['Pass/Scholarship', x.roll, `${x.type}: ${x.details} (${x.code})`, x.status]));
+            d.lost_found.forEach(x => combined.push(['Lost & Found', x.roll, `${x.type}: ${x.name} @ ${x.location}`, x.status]));
+            d.sports.forEach(x => combined.push(['Sports & Gym', x.roll, `${x.facility} on ${x.date} (${x.slot})`, x.status]));
+            d.jobs.forEach(x => combined.push(['Job Board', x.roll, `${x.company} — ${x.role}`, x.status]));
+            d.hostel.forEach(x => combined.push(['Hostel & Mess', x.roll, `${x.room} (${x.type}): ${x.details}`, x.status]));
+
+            mBody.innerHTML = combined.length ? '' : '<tr><td colspan="4" style="text-align:center; color:#94a3b8;">No student module activity yet.</td></tr>';
+            combined.forEach(row => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td><b>${row[0]}</b></td><td>${row[1]}</td><td>${row[2]}</td><td>${row[3]}</td>`;
+                mBody.appendChild(tr);
+            });
+        }
+
+        window.onload = () => { loadReport(); loadAdminLeaves(); loadAdminEgov(); loadAdminOverview(); };
 
         function filterTable() {
             const input = document.getElementById("search-input");
@@ -393,6 +654,7 @@
             }
         }
     </script>
+    <script src="/static/js/theme.js"></script>
 </body>
 
 </html>

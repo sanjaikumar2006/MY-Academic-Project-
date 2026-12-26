@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Faculty Dashboard - VELAI | Vel Tech High Tech</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="/static/css/attendance.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        .fac-container {
+            max-width: 1050px;
+            margin: 30px auto;
+            padding: 30px;
+            background: var(--glass);
+            backdrop-filter: blur(18px);
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+        }
+        .fac-card {
+            background: rgba(56, 189, 248, 0.05);
+            border: 1px solid var(--glass-border);
+            border-radius: 18px;
+            padding: 20px;
+            margin-bottom: 22px;
+        }
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+    </style>
+</head>
+
+<body>
+    <nav class="navbar">
+        <div class="nav-logo">
+            <i class="fas fa-graduation-cap"></i> <span>Vel Tech High Tech</span>
+        </div>
+        <ul class="nav-links">
+            <li><a href="/dashboard"><i class="fas fa-arrow-left"></i> Student Portal</a></li>
+            <li><a href="/faculty_dashboard" class="active"><i class="fas fa-chalkboard-teacher"></i> Faculty: {{ faculty_id }}</a></li>
+            <li>
+                <button onclick="toggleFacTheme()" id="fac-theme-btn" title="Toggle Dark/Light Mode" style="background:none; border:none; color:var(--text-light); cursor:pointer; font-size:1.15rem; padding:5px;">
+                    <i class="fas fa-moon"></i>
+                </button>
+            </li>
+            <li><a href="/logout"><i class="fas fa-sign-out-alt"></i> Logout</a></li>
+        </ul>
+    </nav>
+
+    <div class="fac-container animate-in">
+        <h1><i class="fas fa-chalkboard-teacher"></i> Faculty Dashboard ({{ faculty_id }})</h1>
+        <p class="subtitle">Post Test / Exam Notices (visible to all Students & Admin), publish Assignments, log Mentoring Notes, and view only your own faculty activities.</p>
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:14px; margin-bottom:24px;">
+            <div class="fac-card" style="margin-bottom:0; text-align:center;">
+                <div style="font-size:0.78rem; color:#94a3b8;">My Posted Notices</div>
+                <div id="fac-kpi-notices" style="font-size:1.7rem; font-weight:800; color:var(--primary);">0</div>
+            </div>
+            <div class="fac-card" style="margin-bottom:0; text-align:center;">
+                <div style="font-size:0.78rem; color:#94a3b8;">My Tests & Assignments</div>
+                <div id="fac-kpi-tasks" style="font-size:1.7rem; font-weight:800; color:var(--primary);">0</div>
+            </div>
+            <div class="fac-card" style="margin-bottom:0; text-align:center;">
+                <div style="font-size:0.78rem; color:#94a3b8;">My Mentoring Logs</div>
+                <div id="fac-kpi-mentor" style="font-size:1.7rem; font-weight:800; color:var(--primary);">0</div>
+            </div>
+        </div>
+
+        <!-- 1. POST NOTICE (VISIBLE TO ALL STUDENTS & ADMIN) -->
+        <div class="fac-card">
+            <h3 style="margin-bottom:10px;"><i class="fas fa-bullhorn"></i> Post Test / Exam Notice to Notice Board</h3>
+            <p style="font-size:0.85rem; color:#94a3b8; margin-bottom:12px;">Notices posted here appear immediately on the Student Chatbot ticker, Dashboard, and Admin Report.</p>
+            <div class="form-grid">
+                <select id="f-notice-cat" class="form-input">
+                    <option value="Exam">Test / Exam Notice</option>
+                    <option value="Assignment">Assignment Notice</option>
+                    <option value="General">General Class Info</option>
+                    <option value="Alert">Urgent Alert</option>
+                </select>
+                <input type="text" id="f-notice-text" class="form-input" placeholder="e.g. Tomorrow is Unit-3 Test at 10:00 AM in CS-201">
+            </div>
+            <button onclick="postFacNotice()" class="action-btn" style="width:auto; padding:10px 24px;">
+                <i class="fas fa-paper-plane"></i> Publish Notice
+            </button>
+            <span id="f-notice-msg" style="margin-left:12px; font-size:0.85rem;"></span>
+        </div>
+
+        <!-- 2. POST ASSIGNMENT / EXAM -->
+        <div class="fac-card">
+            <h3 style="margin-bottom:10px;"><i class="fas fa-tasks"></i> Publish Assignment / Class Test</h3>
+            <div class="form-grid">
+                <input type="text" id="f-task-title" class="form-input" placeholder="Title (e.g. Unit 3 Slip Test)">
+                <input type="text" id="f-task-subj" class="form-input" placeholder="Subject (e.g. Python Programming)">
+                <select id="f-task-type" class="form-input">
+                    <option value="Exam">Test / Exam</option>
+                    <option value="Assignment">Assignment</option>
+                </select>
+                <input type="date" id="f-task-due" class="form-input">
+                <input type="text" id="f-task-desc" class="form-input" placeholder="Syllabus / Instructions">
+            </div>
+            <button onclick="postFacTask()" class="action-btn" style="width:auto; padding:10px 24px;">
+                <i class="fas fa-plus"></i> Publish
+            </button>
+            <span id="f-task-msg" style="margin-left:12px; font-size:0.85rem;"></span>
+        </div>
+
+        <!-- 3. LOG MENTORING NOTE -->
+        <div class="fac-card">
+            <h3 style="margin-bottom:10px;"><i class="fas fa-user-friends"></i> Record Student Mentoring Note</h3>
+            <div class="form-grid">
+                <input type="text" id="fm-roll" class="form-input" placeholder="Student Roll No (e.g. 444)">
+                <input type="text" id="fm-notes" class="form-input" placeholder="Counseling Notes">
+                <input type="text" id="fm-plan" class="form-input" placeholder="Action Plan">
+            </div>
+            <button onclick="postFacMentor()" class="action-btn" style="width:auto; padding:10px 24px;">
+                <i class="fas fa-save"></i> Save Mentoring Note
+            </button>
+            <span id="fm-msg" style="margin-left:12px; font-size:0.85rem;"></span>
+        </div>
+
+        <!-- MY FACULTY ACTIVITIES ONLY -->
+        <h3 style="margin-bottom:10px;"><i class="fas fa-history"></i> My Posted Notices</h3>
+        <div class="report-table-container" style="margin-bottom:22px;">
+            <table class="report-table">
+                <thead><tr><th>Category</th><th>Notice Content</th><th>Posted At</th><th>Action</th></tr></thead>
+                <tbody id="my-notices-body"><tr><td colspan="4" style="text-align:center; color:#94a3b8;">Loading...</td></tr></tbody>
+            </table>
+        </div>
+
+        <h3 style="margin-bottom:10px;"><i class="fas fa-clipboard-list"></i> My Published Tests & Assignments</h3>
+        <div class="report-table-container" style="margin-bottom:22px;">
+            <table class="report-table">
+                <thead><tr><th>Type</th><th>Title</th><th>Subject</th><th>Due Date</th><th>Action</th></tr></thead>
+                <tbody id="my-tasks-body"><tr><td colspan="5" style="text-align:center; color:#94a3b8;">Loading...</td></tr></tbody>
+            </table>
+        </div>
+
+        <h3 style="margin-bottom:10px;"><i class="fas fa-comments"></i> My Mentoring Logs</h3>
+        <div class="report-table-container">
+            <table class="report-table">
+                <thead><tr><th>Student Roll</th><th>Date</th><th>Notes</th><th>Action Plan</th></tr></thead>
+                <tbody id="my-mentor-body"><tr><td colspan="4" style="text-align:center; color:#94a3b8;">Loading...</td></tr></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        async function loadMyActivity() {
+            const res = await fetch('/api/faculty_activity');
+            const d = await res.json();
+
+            document.getElementById('fac-kpi-notices').innerText = d.notices.length;
+            document.getElementById('fac-kpi-tasks').innerText = d.tasks.length;
+            document.getElementById('fac-kpi-mentor').innerText = d.mentoring.length;
+
+            const nBody = document.getElementById('my-notices-body');
+            nBody.innerHTML = d.notices.length ? '' : '<tr><td colspan="4" style="text-align:center; color:#94a3b8;">No notices posted by you yet.</td></tr>';
+            d.notices.forEach(n => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td><b>${n.category}</b></td><td>${n.content}</td><td>${n.posted_at}</td>
+                    <td><button onclick="deleteMyNotice(${n.id})" style="background:none; border:none; color:#f87171; cursor:pointer;"><i class="fas fa-trash"></i></button></td>`;
+                nBody.appendChild(tr);
+            });
+
+            const tBody = document.getElementById('my-tasks-body');
+            tBody.innerHTML = d.tasks.length ? '' : '<tr><td colspan="5" style="text-align:center; color:#94a3b8;">No tests or assignments published by you yet.</td></tr>';
+            d.tasks.forEach(t => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td>${t.task_type}</td><td><b>${t.title}</b></td><td>${t.subject}</td><td>${t.due_date}</td>
+                    <td><button onclick="deleteMyTask(${t.id})" style="background:none; border:none; color:#f87171; cursor:pointer;"><i class="fas fa-trash"></i></button></td>`;
+                tBody.appendChild(tr);
+            });
+
+            const mBody = document.getElementById('my-mentor-body');
+            mBody.innerHTML = d.mentoring.length ? '' : '<tr><td colspan="4" style="text-align:center; color:#94a3b8;">No mentoring logs recorded by you yet.</td></tr>';
+            d.mentoring.forEach(m => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td>${m.roll_number}</td><td>${m.meeting_date}</td><td>${m.notes}</td><td>${m.action_plan}</td>`;
+                mBody.appendChild(tr);
+            });
+        }
+
+        async function postFacNotice() {
+            const msg = document.getElementById('f-notice-msg');
+            const content = document.getElementById('f-notice-text').value.trim();
+            if (!content) return;
+            const res = await fetch('/post_notice', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ category: document.getElementById('f-notice-cat').value, content })
+            });
+            const d = await res.json();
+            msg.style.color = d.success ? '#4ade80' : '#f87171';
+            msg.innerText = d.success ? 'Published to all Students & Admin!' : 'Failed.';
+            if (d.success) { document.getElementById('f-notice-text').value = ''; await loadMyActivity(); }
+        }
+
+        async function postFacTask() {
+            const msg = document.getElementById('f-task-msg');
+            const res = await fetch('/api/tasks', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    title: document.getElementById('f-task-title').value.trim(),
+                    subject: document.getElementById('f-task-subj').value.trim(),
+                    task_type: document.getElementById('f-task-type').value,
+                    due_date: document.getElementById('f-task-due').value,
+                    description: document.getElementById('f-task-desc').value.trim()
+                })
+            });
+            const d = await res.json();
+            msg.style.color = d.success ? '#4ade80' : '#f87171';
+            msg.innerText = d.message;
+            if (d.success) { document.getElementById('f-task-title').value = ''; await loadMyActivity(); }
+        }
+
+        async function postFacMentor() {
+            const msg = document.getElementById('fm-msg');
+            const res = await fetch('/api/mentoring', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    roll_number: document.getElementById('fm-roll').value.trim(),
+                    notes: document.getElementById('fm-notes').value.trim(),
+                    action_plan: document.getElementById('fm-plan').value.trim()
+                })
+            });
+            const d = await res.json();
+            msg.style.color = d.success ? '#4ade80' : '#f87171';
+            msg.innerText = d.message;
+            if (d.success) { document.getElementById('fm-notes').value = ''; await loadMyActivity(); }
+        }
+
+        async function deleteMyNotice(id) {
+            await fetch(`/api/notice/${id}`, { method: 'DELETE' });
+            await loadMyActivity();
+        }
+
+        async function deleteMyTask(id) {
+            await fetch(`/api/tasks/${id}`, { method: 'DELETE' });
+            await loadMyActivity();
+        }
+
+        function applyFacTheme() {
+            const isLight = localStorage.getItem('veltech_theme') === 'light';
+            document.documentElement.classList.toggle('light-mode', isLight);
+            document.body.classList.toggle('light-mode', isLight);
+            document.getElementById('fac-theme-btn').innerHTML = isLight ? '<i class="fas fa-sun"></i>' : '<i class="fas fa-moon"></i>';
+        }
+        function toggleFacTheme() {
+            const next = localStorage.getItem('veltech_theme') === 'light' ? 'dark' : 'light';
+            localStorage.setItem('veltech_theme', next);
+            applyFacTheme();
+        }
+
+        window.onload = () => { applyFacTheme(); loadMyActivity(); };
+    </script>
+    <script src="/static/js/theme.js"></script>
+</body>
+
+</html>

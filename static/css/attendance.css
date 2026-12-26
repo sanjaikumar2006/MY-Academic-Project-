@@ -303,3 +303,36 @@ p.subtitle {
         text-align: center;
     }
 }
+
+/* Dark Dropdown & Option Styling */
+select,
+select.form-input {
+    color-scheme: dark;
+    background-color: #0f172a;
+    color: #f8fafc;
+}
+
+select option,
+select.form-input option {
+    background-color: #0f172a;
+    color: #f8fafc;
+}
+
+select option:checked,
+select option:hover {
+    background-color: #1d4ed8;
+    color: #ffffff;
+}
+
+body.light-mode select,
+body.light-mode select.form-input {
+    color-scheme: light;
+    background-color: #ffffff;
+    color: #0f172a;
+}
+
+body.light-mode select option,
+body.light-mode select.form-input option {
+    background-color: #ffffff;
+    color: #0f172a;
+}
